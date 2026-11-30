@@ -9,6 +9,7 @@
 #   findings evidence ID -k KIND [-s NEW_STATUS]  < evidence.md
 #   findings edit ID [--title T] [--area A] [--severity S] [--status S] [--repo R]
 #                [--add-ref R]... [--add-link U]... [--add-related ID]... [--add-tag T]...
+#                [--remove-ref R]... [--remove-link U]... [--remove-related ID]... [--remove-tag T]...
 #                [--summary-file FILE --rev REV] [--note WHY]
 #   findings promote ID ISSUE_URL     link an issue, mark it filed, and record that
 #   findings history ID
@@ -17,6 +18,8 @@
 # Areas are short words (security, billing, correctness, performance, reliability, ...).
 # Severity: critical high medium low info. Status: suspected confirmed refuted filed fixed
 # wontfix duplicate. Evidence kind: read ran verified refuted note filed fixed.
+#
+# Evidence is add-only: to correct an entry, add a `note` entry saying what was wrong.
 #
 # Search before you create: `new` refuses when similar findings exist and lists them; add
 # evidence to one of those instead, or pass --force if it really is a different problem.
@@ -144,7 +147,8 @@ case $cmd in
     ;;
   edit)
     id=${1:?usage: findings edit ID ...}; shift
-    req='{}'
+    req='{}' removes='{}'
+    rmk() { removes=$(jq --arg k "$1" --arg v "$2" '.[$k] += [$v]' <<<"$removes"); }
     setk() { req=$(jq --arg k "$1" --arg v "$2" '.[$k] = $v' <<<"$req"); }
     addk() { req=$(jq --arg k "$1" --arg v "$2" '.[$k] += [$v]' <<<"$req"); }
     while (($#)); do
@@ -161,9 +165,23 @@ case $cmd in
         --add-link) addk add_links "$2"; shift 2 ;;
         --add-related) addk add_related "$2"; shift 2 ;;
         --add-tag) addk add_tags "$2"; shift 2 ;;
+        --remove-ref) rmk refs "$2"; shift 2 ;;
+        --remove-link) rmk links "$2"; shift 2 ;;
+        --remove-related) rmk related "$2"; shift 2 ;;
+        --remove-tag) rmk tags "$2"; shift 2 ;;
         *) die "edit: unknown argument $1" ;;
       esac
     done
+    if [ "$removes" != '{}' ]; then
+      # Removing replaces the whole list, so it's based on the current rev.
+      cur=$(call GET "/api/findings/$id")
+      for k in $(jq -r 'keys[]' <<<"$removes"); do
+        missing=$(jq -r --arg k "$k" --argjson rm "$removes" '$rm[$k] - .[$k] | .[]' <<<"$cur")
+        [ -z "$missing" ] || die "edit: $id has no $k entry: $missing"
+      done
+      req=$(jq --argjson cur "$cur" --argjson rm "$removes" \
+        '. + {rev: (.rev // $cur.rev)} + ($rm | with_entries(.value = ($cur[.key] - .value)))' <<<"$req")
+    fi
     call PATCH "/api/findings/$id" "$req" | jq -r '"Updated \(.id) (rev \(.rev))"'
     ;;
   promote)
