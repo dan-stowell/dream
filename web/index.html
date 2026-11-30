@@ -110,6 +110,7 @@ pre.log {
     <div class="kind">
       <label><input type="radio" name="kind" value="classic" checked><span>Classic<small>A coordinator claude for one thread of work on the buildbuddy repos.</small></span></label>
       <label><input type="radio" name="kind" value="dispatcher"><span>Dispatcher<small>Your home base: tracks your priorities and threads in ~/threads.md, suggests focus, reviews PRs every 2h.</small></span></label>
+      <label><input type="radio" name="kind" value="goal"><span>Goal<small>One engineering goal, seen through as small, tested, reviewable changes, at the pace reviewers can take them.</small></span></label>
       <label><input type="radio" name="kind" value="hunter"><span>Hunter<small>A bug hunt in rounds: discover, verify on RBE, record in one private ticket.</small></span></label>
       <label><input type="radio" name="kind" value="explore"><span>Explore<small>Open-ended exploration of the buildbuddy code with you: visualizations and notes served from the VM, pushback when you ask, no PRs.</small></span></label>
       <label><input type="radio" name="kind" value="repo"><span>Repo<small>Research on one repo through the exe.dev GitHub integration, with runs of its overnight.sh.</small></span></label>
@@ -143,6 +144,10 @@ function specFields(m = {}) {
       <input data-f="priorities" placeholder="priorities, most important first (e.g. supply chain, customer data leaks, billing)" value="${esc(m.hunt?.priorities)}">
       <input data-f="ticket" placeholder="ticket the findings go to (e.g. buildbuddy-io/buildbuddy-internal#8726)" value="${esc(m.hunt?.ticket)}">
     </div>
+    <div class="spec-fields" data-for="goal" hidden>
+      <textarea data-f="goal" placeholder="the goal: the end state, in your words (e.g. the OCI fetcher and the cache proxy talk to registries directly)">${esc(m.goal?.goal)}</textarea>
+      <textarea data-f="context" placeholder="context (optional): why, links, constraints, who should review">${esc(m.goal?.context)}</textarea>
+    </div>
     <div class="spec-fields" data-for="repo" hidden>
       <input data-f="repo" placeholder="OWNER/REPO, covered by an exe.dev GitHub integration" value="${esc(m.repo)}">
     </div>`;
@@ -157,7 +162,7 @@ function readSpec(box, kind) {
 }
 function kindPicker(name, m) {
   const k = m?.kind || "classic";
-  return `<div class="row">${["classic", "dispatcher", "hunter", "explore", "repo", "findings"].map(x =>
+  return `<div class="row">${["classic", "dispatcher", "goal", "hunter", "explore", "repo", "findings"].map(x =>
     `<label style="display:flex; gap:4px; align-items:center"><input type="radio" name="k-${esc(name)}-${m ? "m" : "a"}" value="${x}" ${x === k ? "checked" : ""} style="width:auto; margin:0">${x}</label>`).join("")}</div>
     ${specFields(m || {})}`;
 }

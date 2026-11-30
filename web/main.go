@@ -76,7 +76,7 @@ const (
 // The files vm-child setup needs, besides the generated config and secrets.
 var bundleFiles = []string{
 	"vm-CLAUDE.md", "vm-CLAUDE-buildbuddy.md", "vm-CLAUDE-github.md", "vm-coordinator.md",
-	"vm-coordinator-shelley.md", "vm-dispatcher.md", "vm-hunter.md", "vm-explore.md", "vm-pr-watch", "vm-gerrit-push", "vm-reviewers.md", "vm-watch-paths", "vm-agents/*.md",
+	"vm-coordinator-shelley.md", "vm-dispatcher.md", "vm-hunter.md", "vm-goal.md", "vm-explore.md", "vm-pr-watch", "vm-gerrit-push", "vm-reviewers.md", "vm-watch-paths", "vm-agents/*.md",
 	"vm-CLAUDE-local.md", "vm-findings", "vm-findings-app.md",
 }
 
@@ -89,6 +89,8 @@ var (
 //   - classic: a coordinator claude on the buildbuddy repos
 //   - dispatcher: Dan's home base (vm-dispatcher.md)
 //   - hunter: a bug hunt (vm-hunter.md) with a target, priorities and a ticket
+//   - goal: one engineering goal seen through in small reviewed changes
+//     (vm-goal.md), with the goal and its context
 //   - explore: open-ended exploration of the buildbuddy code with Dan
 //     (vm-explore.md): pages and notes, no PR pipeline
 //   - repo: research on one OWNER/REPO through the exe.dev GitHub integration,
@@ -104,11 +106,14 @@ type kindSpec struct {
 	Target     string `json:"target"`
 	Priorities string `json:"priorities"`
 	Ticket     string `json:"ticket"`
+	Goal       string `json:"goal"`
+	Context    string `json:"context"`
 }
 
 func (k *kindSpec) check() error {
 	k.Repo, k.Target = strings.TrimSpace(k.Repo), strings.TrimSpace(k.Target)
 	k.Priorities, k.Ticket = strings.TrimSpace(k.Priorities), strings.TrimSpace(k.Ticket)
+	k.Goal, k.Context = strings.TrimSpace(k.Goal), strings.TrimSpace(k.Context)
 	switch k.Kind {
 	case "", "classic":
 		k.Kind = "classic"
@@ -116,6 +121,10 @@ func (k *kindSpec) check() error {
 	case "hunter":
 		if k.Target == "" {
 			return errors.New("a hunter needs a target")
+		}
+	case "goal":
+		if k.Goal == "" {
+			return errors.New("a goal VM needs its goal")
 		}
 	case "repo":
 		if !repoRE.MatchString(k.Repo) {
@@ -128,8 +137,10 @@ func (k *kindSpec) check() error {
 }
 
 func (k kindSpec) apply(m *managed) {
-	m.Kind, m.Repo, m.Hunt = k.Kind, "", nil
+	m.Kind, m.Repo, m.Hunt, m.Goal = k.Kind, "", nil, nil
 	switch k.Kind {
+	case "goal":
+		m.Goal = &goal{Goal: k.Goal, Context: k.Context}
 	case "repo":
 		m.Repo = k.Repo
 	case "hunter":
@@ -140,9 +151,10 @@ func (k kindSpec) apply(m *managed) {
 // managed is a VM this app made or adopted. Only these get jobs, secrets and
 // backups.
 type managed struct {
-	Kind       string    `json:"kind"`           // classic, dispatcher, hunter, explore, repo or findings
+	Kind       string    `json:"kind"`           // classic, dispatcher, hunter, goal, explore, repo or findings
 	Repo       string    `json:"repo,omitempty"` // a repo VM's OWNER/REPO
 	Hunt       *hunt     `json:"hunt,omitempty"` // a hunter's brief
+	Goal       *goal     `json:"goal,omitempty"` // a goal VM's goal
 	Created    time.Time `json:"created"`
 	LastBackup time.Time `json:"last_backup,omitzero"`
 }
@@ -151,6 +163,13 @@ type hunt struct {
 	Target     string `json:"target"`
 	Priorities string `json:"priorities,omitempty"`
 	Ticket     string `json:"ticket,omitempty"`
+}
+
+// goal is an engineering goal VM's brief: the end state, and anything that
+// helps (why, links, constraints, who reviews).
+type goal struct {
+	Goal    string `json:"goal"`
+	Context string `json:"context,omitempty"`
 }
 
 type job struct {
@@ -1177,6 +1196,10 @@ func (s *server) agentBundle(w http.ResponseWriter, r *http.Request) {
 	if m.Hunt != nil {
 		h = *m.Hunt
 	}
+	var g goal
+	if m.Goal != nil {
+		g = *m.Goal
+	}
 	private := kind == "repo" || kind == "findings" // gets no GitHub token or BuildBuddy key
 	if !private && (s.gh == "" || s.bb == "") {
 		httpError(w, http.StatusFailedDependency, "vm-web has no VM_GITHUB_TOKEN or VM_BUILDBUDDY_API_KEY")
@@ -1202,6 +1225,7 @@ func (s *server) agentBundle(w http.ResponseWriter, r *http.Request) {
 	gen := map[string][]byte{
 		"config": vars("name", vm, "kind", kind, "dispatcher", dispatcher, "repo", m.Repo,
 			"hunt_target", h.Target, "hunt_priorities", h.Priorities, "hunt_ticket", h.Ticket,
+			"goal_text", g.Goal, "goal_context", g.Context,
 			"git_name", env("VM_GIT_NAME", "Dan Stowell"), "git_email", env("VM_GIT_EMAIL", "dan@buildbuddy.io"),
 			"shelley_model", env("VM_SHELLEY_MODEL", "gpt-6.1-sol"), "claude_email", env("VM_CLAUDE_EMAIL", "dstowell@gmail.com")),
 		"secrets": secrets,

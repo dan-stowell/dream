@@ -223,10 +223,10 @@ cmd_setup() {
   trap "rm -rf '$tmp'" EXIT
   (umask 077 && ctl_curl "$ctl/agent/bundle" | tar -xzm -C "$tmp")
   # config sets name, kind (classic, dispatcher, hunter, explore or repo), repo,
-  # hunt_target, hunt_priorities, hunt_ticket, git_name, git_email,
+  # hunt_target, hunt_priorities, hunt_ticket, goal_text, goal_context, git_name, git_email,
   # shelley_model and claude_email; secrets sets gh_token and bb_api_key
   # (both empty for a repo VM).
-  local kind='' dispatcher='' repo='' hunt_target='' hunt_priorities='' hunt_ticket=''
+  local kind='' dispatcher='' repo='' hunt_target='' hunt_priorities='' hunt_ticket='' goal_text='' goal_context=''
   . "$tmp/config"
   . "$tmp/secrets"
   [ -n "$kind" ] || kind=${dispatcher:+dispatcher}
@@ -352,7 +352,7 @@ TOML
   rm -f ~/.claude/CLAUDE.md
   tee ~/.claude/CLAUDE.md >~/.config/shelley/AGENTS.md <<<"$guidance"
 
-  rm -f ~/.config/vm/dispatcher.md ~/.config/vm/hunter.md ~/.config/vm/explore.md
+  rm -f ~/.config/vm/dispatcher.md ~/.config/vm/hunter.md ~/.config/vm/explore.md ~/.config/vm/goal.md
   rm -f ~/.local/bin/side-llm  # retired; its old logs stay in ~/side-llm
   local f
   if [ "$kind" = repo ]; then
@@ -396,6 +396,15 @@ EOF
             "${hunt_priorities:-not given: ask Dan in one line, and meanwhile use the order above}" \
             "${hunt_ticket:-not given: ask Dan where findings go before filing anything}"
         } >~/.config/vm/hunter.md
+        ;;
+      goal)
+        cp "$tmp/vm-reviewers.md" ~/.config/vm/reviewers.md
+        mkdir -p ~/notes
+        {
+          cat "$tmp/vm-goal.md"
+          printf '\n## This goal\n\n%s\n' "$goal_text"
+          [ -z "$goal_context" ] || printf '\n### Context\n\n%s\n' "$goal_context"
+        } >~/.config/vm/goal.md
         ;;
     esac
 
@@ -498,6 +507,10 @@ cmd_start() {
         cmd+=' --append-system-prompt "$(cat ~/.config/vm/coordinator.md; echo; cat ~/.config/vm/dispatcher.md)"'
         # A dispatcher gets started on its day even without a prompt.
         [ -n "$prompt" ] || prompt='Good morning! Set up for today, then tell me where you think I should focus.'
+        ;;
+      goal)
+        cmd+=' --append-system-prompt "$(cat ~/.config/vm/coordinator.md; echo; cat ~/.config/vm/goal.md)"'
+        [ -n "$prompt" ] || prompt='Start on the goal in your notes: read ~/notes/goal.md if it exists; otherwise read the code and write it.'
         ;;
       hunter)
         cmd+=' --append-system-prompt "$(cat ~/.config/vm/coordinator.md; echo; cat ~/.config/vm/hunter.md)"'
