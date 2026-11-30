@@ -143,6 +143,9 @@ async function listView() {
   $("#q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(run, 200); });
   for (const id of ["area", "severity", "status", "sort"]) $("#" + id).addEventListener("change", run);
   run();
+  // Refresh while the list is showing, so new findings appear without a reload.
+  clearInterval(window.listTimer);
+  window.listTimer = setInterval(() => { if ($("#rows") && !document.hidden && document.activeElement !== $("#q")) run(); }, 15000);
 }
 
 async function findingView(id) {
