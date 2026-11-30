@@ -163,11 +163,32 @@ setup_gerrit() {
     git -C ~/buildbuddy remote add gerrit ssh://gerrit-ssh.buildbuddy.io/buildbuddy
 }
 
-# The findings VM runs only the server, as a service on port 8000; its
-# database is the git repo ~/findings-db (backed up with the rest of ~).
+# The findings VM runs the server as a service on port 8000; its database is
+# the git repo ~/findings-db. The app's source lives in ~/findings-app, seeded
+# from dream once and then worked on by the claude here; both repos go to
+# spawn with the backups.
 setup_findings() {
-  local tmp=$1 unit=/etc/systemd/system/findings.service conf
-  install -m 0755 "$tmp/findings-server" ~/.local/bin/findings-server
+  local tmp=$1 unit=/etc/systemd/system/findings.service conf app=~/findings-app go
+  if [ ! -d "$app/.git" ]; then
+    mkdir -p "$app"
+    cp "$tmp"/findings-src/* "$app"/
+    git -C "$app" init -q -b main
+    git -C "$app" add -A
+    git -C "$app" commit -q -m "Seed from dream/findings"
+  fi
+  # Build from the VM's copy when Go is here and it builds; otherwise (and the
+  # first time, without Go) use the server vm-web built from dream.
+  go=$(command -v go || ls /usr/local/go/bin/go 2>/dev/null || true)
+  if [ -n "$go" ] && (cd "$app" && CGO_ENABLED=0 "$go" build -o "$tmp/app-server" .); then
+    install -m 0755 "$tmp/app-server" ~/.local/bin/findings-server
+    echo "Built the server from $app ($(git -C "$app" log --oneline -1))."
+  elif [ -n "$go" ] && [ -x ~/.local/bin/findings-server ]; then
+    echo "warning: $app doesn't build; keeping the server that's installed" >&2
+  else
+    install -m 0755 "$tmp/findings-server" ~/.local/bin/findings-server
+  fi
+  mkdir -p ~/.claude
+  sed "s|VMNAME|$name|g" "$tmp/vm-findings-app.md" >~/.claude/CLAUDE.md
   conf="[Unit]
 Description=findings database
 After=network-online.target
@@ -459,16 +480,18 @@ cmd_start() {
   [ -n "$kind" ] || { [ -e ~/.config/vm/dispatcher.md ] && kind=dispatcher || kind=classic; }
   if [ "$kind" = findings ]; then
     systemctl is-active --quiet findings.service || sudo systemctl restart findings.service
-    echo "The findings server is running: https://$name.exe.xyz/ (no claude on this VM)."
-    return 0
+    echo "The findings server is running: https://$name.exe.xyz/"
   fi
   ensure_login
 
   if ! tmux has-session -t claude 2>/dev/null; then
-    prepare_claude "$HOME"
     # In $HOME, not the repo: a repo's own Stop hook (as in overnight runs)
-    # would keep this interactive session from ever finishing a turn.
-    tmux new-session -d -s claude -c "$HOME"
+    # would keep this interactive session from ever finishing a turn. The
+    # findings VM's claude works in the app's source.
+    local dir=$HOME
+    [ "$kind" != findings ] || dir=$HOME/findings-app
+    prepare_claude "$dir"
+    tmux new-session -d -s claude -c "$dir"
     local cmd="claude --dangerously-skip-permissions --remote-control $name"
     case $kind in
       dispatcher)
@@ -485,7 +508,7 @@ cmd_start() {
         # Its pages, at https://NAME.exe.xyz:8000/, private to the VM's users.
         tmux has-session -t pages 2>/dev/null || tmux new-session -d -s pages -c "$HOME" 'python3 -m http.server 8000 -d ~/explore'
         ;;
-      repo) ;;
+      repo | findings) ;;
       *) cmd+=' --append-system-prompt "$(cat ~/.config/vm/coordinator.md)"' ;;
     esac
     [ -z "$prompt" ] || cmd+=" $(printf %q "$prompt")"

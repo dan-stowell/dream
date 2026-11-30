@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# findings-pull: copy the findings VM's app source (from its latest backup on
+# this host) into dream/findings, for a dream commit. Usage: ./findings-pull [VM]
+set -euo pipefail
+vm=${1:-findings}
+here=$(cd "$(dirname "$0")" && pwd)
+bundle=$HOME/vm-transcripts/$vm/git/findings-app/local.bundle
+[ -f "$bundle" ] || { echo "findings-pull: no backup of $vm's ~/findings-app yet ($bundle)" >&2; exit 1; }
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+git clone -q "$bundle" "$tmp/app"
+rsync -a --delete --exclude .git "$tmp/app/" "$here/findings/"
+echo "Copied $vm's findings-app at $(git -C "$tmp/app" log --oneline -1) into $here/findings:"
+git -C "$here" status --short findings

@@ -77,7 +77,7 @@ const (
 var bundleFiles = []string{
 	"vm-CLAUDE.md", "vm-CLAUDE-buildbuddy.md", "vm-CLAUDE-github.md", "vm-coordinator.md",
 	"vm-coordinator-shelley.md", "vm-dispatcher.md", "vm-hunter.md", "vm-explore.md", "vm-pr-watch", "vm-gerrit-push", "vm-reviewers.md", "vm-watch-paths", "vm-agents/*.md",
-	"vm-CLAUDE-local.md", "vm-findings",
+	"vm-CLAUDE-local.md", "vm-findings", "vm-findings-app.md",
 }
 
 var (
@@ -96,7 +96,8 @@ var (
 //     For local/NAME the repo lives only on the VM, seeded once from the git
 //     repo at ~/seeds/NAME on this host (backups keep its history).
 //   - findings: serves the findings database (../findings) on port 8000 to
-//     Dan and, through a VM-to-VM integration, to the other VMs; no claude
+//     Dan and, through a VM-to-VM integration, to the other VMs, with a
+//     claude that works on the app's own copy in ~/findings-app
 type kindSpec struct {
 	Kind       string `json:"kind"`
 	Repo       string `json:"repo"`
@@ -1230,6 +1231,12 @@ func (s *server) agentBundle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		gen["findings-server"] = b
+		// The source, to seed the findings VM's own copy the first time.
+		for _, f := range []string{"main.go", "index.html", "go.mod", "README.md"} {
+			if b, err := os.ReadFile(filepath.Join(s.repo, "findings", f)); err == nil {
+				gen["findings-src/"+f] = b
+			}
+		}
 	}
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
