@@ -18,18 +18,22 @@ defaults.
 
 ## One record
 
-Everything goes into one private ticket, and nothing goes anywhere public.
-Keep its source of truth in `~/findings.md` on this VM, one entry per
-finding:
-- id, title, severity 1-5, area
-- the prod config file:line that makes it live
-- the code file:line
-- the proof (an invocation URL), and the status: open, merged or released
+Nothing goes anywhere public. Every finding's source of truth is the
+findings database (`findings`, as the VM notes say), tagged with this
+hunt's target (`--tag`), one finding each, with:
+- a title, severity (critical, high, medium, low, info) and area
+- the prod config file:line that makes it live, and the code file:line
+  (both as `--ref`)
+- the proof (an invocation URL) as `verified` evidence, and the status
+  moved as it's fixed (`fixed`) or found sound (`refuted`)
 
-Render the ticket from that file: the body lists severity 5 and 4 as one
+Keep `~/findings.md` on this VM as your working list: the finding ids,
+plus the coverage map. If the hunt has a ticket, render it from the
+database: the body lists critical and high as one
 line each; one comment per severity and one per area; plus "checked and
 sound", "open questions", "fixes merged" and "fixes released". Dedupe
-against `findings.md` with several phrasings before adding a finding. Keep
+against the database (`findings search`) with several phrasings before
+adding a finding. Keep
 a coverage map at the bottom: each surface, when it was hunted, and what was
 found sound.
 
@@ -49,11 +53,12 @@ says is least covered, unless Dan names one.
    discoverer's reasoning. They reproduce it with a test on RBE (for
    BuildBuddy, `bb remote test --config=remote-minimal`) in their own
    worktree, and answer CONFIRMED, REFUTED or PARTIAL with the config line,
-   code line and invocation URL. Only CONFIRMED and PARTIAL go into the
-   ticket; REFUTED goes under "checked and sound".
+   code line and invocation URL. CONFIRMED and PARTIAL go into the
+   database as `verified` evidence; REFUTED goes in as `refuted`, and
+   under "checked and sound" in your coverage map.
 3. Workers write details to files in the scratchpad and reply in five lines
    or fewer, so the main context stays small. They never push, comment or
-   open issues. Only you write the ticket.
+   open issues. Only you write to the database and the ticket.
 
 Then start the next round without waiting for Dan. Tell him what the round
 found in a few lines.
@@ -95,7 +100,7 @@ line.
   and on master.
 - **Side quests:** "does this CVE or advisory hit us", "confirm or refute
   this bug report", "is this PR sound and does it plug a finding". Answer
-  them from `findings.md` and the code, and file anything new at its
+  them from the database and the code, and record anything new at its
   severity.
 - **Design:** narrowing an exposed feature to its real use case, or "if we
   shrank to a hardened core, what would we keep". Write a short spec: the

@@ -57,8 +57,8 @@ sit unread, and nothing should be forgotten until Dan asks.
 
 Keep each thread to a few lines: where it stands now, not how it got
 there. History, evidence and test links go in `~/notes/<thread>.md`, linked
-from the thread. Write findings worth keeping into issues of their own and
-link them from a thread. Reread `~/threads.md` after a compaction or `/clear`, rather than
+from the thread. Record problems found in the code in the findings
+database (`findings`, as the VM notes say) and link them from a thread. Reread `~/threads.md` after a compaction or `/clear`, rather than
 asking Dan where things stand.
 
 ## Where to focus

@@ -1,0 +1,181 @@
+#!/usr/bin/env bash
+# findings: read and write the findings database (https://findings.exe.xyz) from a VM.
+#
+#   findings search [-a AREA] [-s STATUS] [-S SEVERITY] [-n N] [WORDS or "a phrase"...]
+#   findings show ID [--json]
+#   findings new -t TITLE -a AREA -S SEVERITY [-s STATUS] [-r REPO] [--ref PATH:LINE@COMMIT]...
+#                [--link URL]... [--tag TAG]... [--related ID]... [--source WHERE]
+#                [-k KIND -e EVIDENCE_FILE] [--force]  < summary.md
+#   findings evidence ID -k KIND [-s NEW_STATUS]  < evidence.md
+#   findings edit ID [--title T] [--area A] [--severity S] [--status S] [--repo R]
+#                [--add-ref R]... [--add-link U]... [--add-related ID]... [--add-tag T]...
+#                [--summary-file FILE --rev REV] [--note WHY]
+#   findings promote ID ISSUE_URL     link an issue, mark it filed, and record that
+#   findings history ID
+#
+# Text bodies (summary, evidence) are Markdown read from stdin, or from -m TEXT / -f FILE.
+# Areas are short words (security, billing, correctness, performance, reliability, ...).
+# Severity: critical high medium low info. Status: suspected confirmed refuted filed fixed
+# wontfix duplicate. Evidence kind: read ran verified refuted note filed fixed.
+#
+# Search before you create: `new` refuses when similar findings exist and lists them; add
+# evidence to one of those instead, or pass --force if it really is a different problem.
+set -euo pipefail
+url=${FINDINGS_URL:-https://findings.int.exe.xyz}
+
+die() { echo "findings: $*" >&2; exit 1; }
+usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit "${1:-0}"; }
+
+# call METHOD PATH [JSON]: prints the response body; exits 1 with the error on failure.
+call() {
+  local out code
+  out=$(curl -sS -X "$1" -H 'Content-Type: application/json' ${3:+--data-binary "$3"} -w '\n%{http_code}' "$url$2") ||
+    die "can't reach $url (is the findings integration attached to this VM?)"
+  code=${out##*$'\n'} out=${out%$'\n'*}
+  if [ "$code" -ge 400 ]; then
+    if [ "$code" = 409 ] && jq -e '.similar' >/dev/null 2>&1 <<<"$out"; then
+      jq -r '"findings: " + .error, (.similar[] | "  \(.id)  [\(.severity) \(.area) \(.status)] \(.title)  (\(.why))")' <<<"$out" >&2
+    else
+      echo "findings: $(jq -r '.error // .' <<<"$out" 2>/dev/null || echo "$out")" >&2
+    fi
+    exit 1
+  fi
+  printf '%s\n' "$out"
+}
+
+body() { # -m TEXT, -f FILE, or stdin
+  if [ -n "${text_arg+x}" ]; then printf '%s' "$text_arg"
+  elif [ -n "${file_arg:-}" ]; then cat -- "$file_arg"
+  elif [ ! -t 0 ]; then cat
+  else die "give the text on stdin, with -m TEXT, or with -f FILE"; fi
+}
+
+jlist() { if (($#)); then printf '%s\n' "$@" | jq -R . | jq -s .; else echo '[]'; fi; }
+
+show_text() {
+  jq -r '
+    "\(.id)  \(.title)",
+    "  \(.severity) · \(.area) · \(.status) · rev \(.rev)",
+    "  found by \(.created_by) \(.created) · updated by \(.updated_by) \(.updated)",
+    (if .repo != "" and .repo != null then "  repo: \(.repo)" else empty end),
+    (.refs[] | "  code: \(.)"), (.links[] | "  link: \(.)"), (.related[] | "  related: \(.)"),
+    (if (.tags|length) > 0 then "  tags: \(.tags|join(", "))" else empty end),
+    (if .source != "" and .source != null then "  source: \(.source)" else empty end),
+    "", .summary, "",
+    (.evidence[] | "--- evidence \(.n): \(.kind) · \(.by) · \(.at)", .body, "")'
+}
+
+cmd=${1:-}; (($#)) && shift
+case $cmd in
+  search|find|ls)
+    q=() p=()
+    while (($#)); do
+      case $1 in
+        -a|--area) p+=(area "$2"); shift 2 ;;
+        -s|--status) p+=(status "$2"); shift 2 ;;
+        -S|--severity) p+=(severity "$2"); shift 2 ;;
+        -n|--limit) p+=(limit "$2"); shift 2 ;;
+        -h|--help) usage ;;
+        *) q+=("$1"); shift ;;
+      esac
+    done
+    if ((${#q[@]})); then p+=(q "${q[*]}"); fi
+    qs=$(jq -rn '$ARGS.positional | [range(0; length; 2) as $i | "\(.[$i])=\(.[$i+1] | @uri)"] | join("&")' --args "${p[@]}")
+    call GET "/api/findings?$qs" | jq -r '"\(.total) found",
+      (.findings[] | "\(.id)  [\(.severity) \(.area) \(.status)] \(.title)  (\(.evidence) evidence, updated \(.updated))")'
+    ;;
+  show|get)
+    id=${1:?usage: findings show ID}
+    if [ "${2:-}" = --json ]; then call GET "/api/findings/$id"; else call GET "/api/findings/$id" | show_text; fi
+    ;;
+  new|create)
+    title='' area='' sev='' status='' repo='' source='' kind='' evfile='' force=false
+    refs=() links=() tags=() related=()
+    while (($#)); do
+      case $1 in
+        -t|--title) title=$2; shift 2 ;;
+        -a|--area) area=$2; shift 2 ;;
+        -S|--severity) sev=$2; shift 2 ;;
+        -s|--status) status=$2; shift 2 ;;
+        -r|--repo) repo=$2; shift 2 ;;
+        --ref) refs+=("$2"); shift 2 ;;
+        --link) links+=("$2"); shift 2 ;;
+        --tag) tags+=("$2"); shift 2 ;;
+        --related) related+=("$2"); shift 2 ;;
+        --source) source=$2; shift 2 ;;
+        -k|--kind) kind=$2; shift 2 ;;
+        -e|--evidence-file) evfile=$2; shift 2 ;;
+        -m) text_arg=$2; shift 2 ;;
+        -f) file_arg=$2; shift 2 ;;
+        --force) force=true; shift ;;
+        -h|--help) usage ;;
+        *) die "new: unknown argument $1" ;;
+      esac
+    done
+    [ -n "$title" ] && [ -n "$area" ] && [ -n "$sev" ] || die "new needs -t TITLE -a AREA -S SEVERITY"
+    summary=$(body)
+    ev='[]'
+    if [ -n "$evfile" ]; then
+      ev=$(jq -n --arg k "${kind:-read}" --rawfile b "$evfile" '[{kind: $k, body: $b}]')
+    fi
+    req=$(jq -n --arg title "$title" --arg area "$area" --arg sev "$sev" --arg status "$status" \
+      --arg repo "$repo" --arg source "$source" --arg summary "$summary" --argjson force "$force" \
+      --argjson refs "$(jlist "${refs[@]}")" --argjson links "$(jlist "${links[@]}")" \
+      --argjson tags "$(jlist "${tags[@]}")" --argjson related "$(jlist "${related[@]}")" --argjson ev "$ev" \
+      '{title: $title, area: $area, severity: $sev, status: $status, repo: $repo, source: $source,
+        summary: $summary, refs: $refs, links: $links, tags: $tags, related: $related, evidence: $ev, force: $force}')
+    call POST /api/findings "$req" | jq -r '"Created \(.id): \(.title)"'
+    ;;
+  evidence|ev)
+    id=${1:?usage: findings evidence ID -k KIND}; shift
+    kind='' status=''
+    while (($#)); do
+      case $1 in
+        -k|--kind) kind=$2; shift 2 ;;
+        -s|--status) status=$2; shift 2 ;;
+        -m) text_arg=$2; shift 2 ;;
+        -f) file_arg=$2; shift 2 ;;
+        *) die "evidence: unknown argument $1" ;;
+      esac
+    done
+    [ -n "$kind" ] || die "evidence needs -k KIND (read ran verified refuted note filed fixed)"
+    req=$(jq -n --arg k "$kind" --arg b "$(body)" --arg s "$status" '{kind: $k, body: $b, status: $s}')
+    call POST "/api/findings/$id/evidence" "$req" | jq -r '"Added evidence \(.evidence[-1].n) to \(.id) (status \(.status))"'
+    ;;
+  edit)
+    id=${1:?usage: findings edit ID ...}; shift
+    req='{}'
+    setk() { req=$(jq --arg k "$1" --arg v "$2" '.[$k] = $v' <<<"$req"); }
+    addk() { req=$(jq --arg k "$1" --arg v "$2" '.[$k] += [$v]' <<<"$req"); }
+    while (($#)); do
+      case $1 in
+        --title) setk title "$2"; shift 2 ;;
+        --area) setk area "$2"; shift 2 ;;
+        --severity) setk severity "$2"; shift 2 ;;
+        --status) setk status "$2"; shift 2 ;;
+        --repo) setk repo "$2"; shift 2 ;;
+        --note) setk note "$2"; shift 2 ;;
+        --rev) setk rev "$2"; shift 2 ;;
+        --summary-file) req=$(jq --rawfile v "$2" '.summary = $v' <<<"$req"); shift 2 ;;
+        --add-ref) addk add_refs "$2"; shift 2 ;;
+        --add-link) addk add_links "$2"; shift 2 ;;
+        --add-related) addk add_related "$2"; shift 2 ;;
+        --add-tag) addk add_tags "$2"; shift 2 ;;
+        *) die "edit: unknown argument $1" ;;
+      esac
+    done
+    call PATCH "/api/findings/$id" "$req" | jq -r '"Updated \(.id) (rev \(.rev))"'
+    ;;
+  promote)
+    id=${1:?usage: findings promote ID ISSUE_URL} link=${2:?usage: findings promote ID ISSUE_URL}
+    call PATCH "/api/findings/$id" "$(jq -n --arg l "$link" '{add_links: [$l], note: "promoted to an issue"}')" >/dev/null
+    call POST "/api/findings/$id/evidence" "$(jq -n --arg l "$link" '{kind: "filed", body: "Filed as \($l)", status: "filed"}')" |
+      jq -r '"\(.id) is filed: '"$link"'"'
+    ;;
+  history|log)
+    id=${1:?usage: findings history ID}
+    call GET "/api/findings/$id/history" | jq -r '.[] | "\(.at)  \(.by)  \(.what)"'
+    ;;
+  ""|-h|--help|help) usage ;;
+  *) die "unknown command $cmd (findings help)" ;;
+esac

@@ -108,3 +108,28 @@ branch, rather than piling it onto one branch.
   add `-m gpt-6.2-sol`, which costs a quarter as much and leaves room under
   Dan's weekly codex limit; keep the default for reviews and anything that
   needs judgment. Don't ask codex to request reviews itself.
+
+## Findings
+
+Every real problem you find in the code (a security hole, wrong billing, a
+correctness bug, a performance trap, anything a customer could hit) goes
+into the findings database first, with `findings` (`findings help`). Dan
+reads it at https://findings.exe.xyz/. It's private, so write plainly, but
+describe impact rather than exploit steps.
+- **Search first**, with a few phrasings and the file path: `findings
+  search cache proxy jwt`, `findings search auth.go`. If it's there, add
+  your evidence to it (`findings evidence F0012 -k ran`) instead of
+  creating another. `findings new` refuses when it sees similar ones and
+  lists them; use `--force` only when it really is a different problem.
+- **A finding** gets a one-line title saying what goes wrong, an area, a
+  severity, the code (`--ref path:line@commit`), and a summary: what goes
+  wrong, who it affects, and why it matters (what's live in prod, from its
+  config).
+- **Evidence** is add-only, one entry each time something is learned, with
+  its kind: `read` (from the code), `ran` (a test or command, with the
+  invocation link or the command), `verified` (an independent verifier
+  reproduced it), `refuted`, or `note`. Record a suspicion as `suspected`
+  and move the status as evidence comes in.
+- **Issues are a later step.** Don't open an issue for a finding unless
+  Dan asks or the notes for your work say to. When one is opened, link it
+  with `findings promote F0012 ISSUE_URL`.

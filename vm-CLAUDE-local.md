@@ -21,3 +21,5 @@ work; these notes only cover the VM.
   anyone can rerun.
 - Helpers (subagents, codex) write their details to a file and reply in five
   lines or fewer, so your context stays small.
+- Real problems found in code go into the findings database with `findings`
+  (`findings help`): search first, then add evidence or a new finding.

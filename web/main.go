@@ -77,7 +77,7 @@ const (
 var bundleFiles = []string{
 	"vm-CLAUDE.md", "vm-CLAUDE-buildbuddy.md", "vm-CLAUDE-github.md", "vm-coordinator.md",
 	"vm-coordinator-shelley.md", "vm-dispatcher.md", "vm-hunter.md", "vm-explore.md", "vm-pr-watch", "vm-gerrit-push", "vm-reviewers.md", "vm-watch-paths", "vm-agents/*.md",
-	"vm-CLAUDE-local.md",
+	"vm-CLAUDE-local.md", "vm-findings",
 }
 
 var (
@@ -95,6 +95,8 @@ var (
 //     with none of the buildbuddy setup, and runs of the repo's overnight.sh.
 //     For local/NAME the repo lives only on the VM, seeded once from the git
 //     repo at ~/seeds/NAME on this host (backups keep its history).
+//   - findings: serves the findings database (../findings) on port 8000 to
+//     Dan and, through a VM-to-VM integration, to the other VMs; no claude
 type kindSpec struct {
 	Kind       string `json:"kind"`
 	Repo       string `json:"repo"`
@@ -109,7 +111,7 @@ func (k *kindSpec) check() error {
 	switch k.Kind {
 	case "", "classic":
 		k.Kind = "classic"
-	case "dispatcher", "explore":
+	case "dispatcher", "explore", "findings":
 	case "hunter":
 		if k.Target == "" {
 			return errors.New("a hunter needs a target")
@@ -137,7 +139,7 @@ func (k kindSpec) apply(m *managed) {
 // managed is a VM this app made or adopted. Only these get jobs, secrets and
 // backups.
 type managed struct {
-	Kind       string    `json:"kind"`           // classic, dispatcher, hunter, explore or repo
+	Kind       string    `json:"kind"`           // classic, dispatcher, hunter, explore, repo or findings
 	Repo       string    `json:"repo,omitempty"` // a repo VM's OWNER/REPO
 	Hunt       *hunt     `json:"hunt,omitempty"` // a hunter's brief
 	Created    time.Time `json:"created"`
@@ -460,7 +462,7 @@ func (s *server) startVM(w http.ResponseWriter, r *http.Request) {
 		httpError(w, http.StatusBadRequest, "%v", err)
 		return
 	}
-	if req.Kind != "repo" && (s.gh == "" || s.bb == "") {
+	if req.Kind != "repo" && req.Kind != "findings" && (s.gh == "" || s.bb == "") {
 		httpError(w, http.StatusFailedDependency, "set VM_GITHUB_TOKEN and VM_BUILDBUDDY_API_KEY in ~/.config/vm/secrets and restart vm-web")
 		return
 	}
@@ -518,7 +520,11 @@ func (s *server) create(j *job, spec kindSpec) {
 		return
 	}
 	bootstrap := fmt.Sprintf("curl -fsS --retry 60 --retry-delay 5 --retry-all-errors -o /tmp/vm-child %s/agent/vm-child && bash /tmp/vm-child install %s", *ctlURL, *ctlURL)
-	args := []string{"new", "--name", j.VM, "--cpu", "8", "--memory", "32GB", "--disk", "100GB",
+	cpu, mem, disk := "8", "32GB", "100GB"
+	if kind == "findings" {
+		cpu, mem, disk = "2", "4GB", "20GB" // a small web server
+	}
+	args := []string{"new", "--name", j.VM, "--cpu", cpu, "--memory", mem, "--disk", disk,
 		"--no-email", "--tag", *tag, "--setup-script", bootstrap, "--json"}
 	s.appendLog(j, fmt.Sprintf("Creating %s (%s)...\n$ ssh exe.dev %s\n", j.VM, kind, shellQuote(args[:len(args)-3])+" --setup-script … --json"))
 	out, err := s.exe(ctx, args...)
@@ -1170,7 +1176,8 @@ func (s *server) agentBundle(w http.ResponseWriter, r *http.Request) {
 	if m.Hunt != nil {
 		h = *m.Hunt
 	}
-	if kind != "repo" && (s.gh == "" || s.bb == "") {
+	private := kind == "repo" || kind == "findings" // gets no GitHub token or BuildBuddy key
+	if !private && (s.gh == "" || s.bb == "") {
 		httpError(w, http.StatusFailedDependency, "vm-web has no VM_GITHUB_TOKEN or VM_BUILDBUDDY_API_KEY")
 		return
 	}
@@ -1188,7 +1195,7 @@ func (s *server) agentBundle(w http.ResponseWriter, r *http.Request) {
 	// A repo VM gets no GitHub token or BuildBuddy key: it reaches its repo
 	// through the exe.dev integration.
 	secrets := vars("gh_token", s.gh, "bb_api_key", s.bb)
-	if kind == "repo" {
+	if private {
 		secrets = vars("gh_token", "", "bb_api_key", "")
 	}
 	gen := map[string][]byte{
@@ -1200,7 +1207,7 @@ func (s *server) agentBundle(w http.ResponseWriter, r *http.Request) {
 	}
 	// BuildBuddy VMs publish security changes to Gerrit as Dan, with one key
 	// for all of them (revoked in Gerrit in one place).
-	if kind != "repo" {
+	if !private {
 		if home, err := os.UserHomeDir(); err == nil {
 			if b, err := os.ReadFile(filepath.Join(home, ".config/vm/gerrit_ed25519")); err == nil {
 				gen["gerrit_key"] = b
@@ -1215,6 +1222,14 @@ func (s *server) agentBundle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		gen["seed.bundle"] = b
+	}
+	if kind == "findings" {
+		b, err := buildFindings(s.repo)
+		if err != nil {
+			httpError(w, http.StatusInternalServerError, "building the findings server: %v", err)
+			return
+		}
+		gen["findings-server"] = b
 	}
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
@@ -1248,6 +1263,24 @@ func (s *server) agentBundle(w http.ResponseWriter, r *http.Request) {
 	gz.Close()
 	w.Header().Set("Content-Type", "application/gzip")
 	w.Write(buf.Bytes())
+}
+
+// buildFindings builds the findings server from the dream checkout for the
+// VMs, which needn't have Go.
+func buildFindings(repo string) ([]byte, error) {
+	dir, err := os.MkdirTemp("", "findings-build")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+	out := filepath.Join(dir, "findings-server")
+	cmd := exec.Command("go", "build", "-o", out, ".")
+	cmd.Dir = filepath.Join(repo, "findings")
+	cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS=linux", "GOARCH=amd64")
+	if b, err := cmd.CombinedOutput(); err != nil {
+		return nil, fmt.Errorf("%v: %s", err, b)
+	}
+	return os.ReadFile(out)
 }
 
 func env(k, def string) string {

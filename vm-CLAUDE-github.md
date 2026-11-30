@@ -21,3 +21,5 @@ loop it has) are the rules for the work; these notes only cover the VM.
 - Helpers (subagents, codex) write their details to a file and reply in five
   lines or fewer, so your context stays small.
 - In replies to Dan, make every PR and issue reference a markdown link to it.
+- Real problems found in code go into the findings database with `findings`
+  (`findings help`): search first, then add evidence or a new finding.

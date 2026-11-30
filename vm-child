@@ -163,6 +163,38 @@ setup_gerrit() {
     git -C ~/buildbuddy remote add gerrit ssh://gerrit-ssh.buildbuddy.io/buildbuddy
 }
 
+# The findings VM runs only the server, as a service on port 8000; its
+# database is the git repo ~/findings-db (backed up with the rest of ~).
+setup_findings() {
+  local tmp=$1 unit=/etc/systemd/system/findings.service conf
+  install -m 0755 "$tmp/findings-server" ~/.local/bin/findings-server
+  conf="[Unit]
+Description=findings database
+After=network-online.target
+
+[Service]
+User=$USER
+WorkingDirectory=$HOME
+ExecStart=$HOME/.local/bin/findings-server -listen :8000 -db $HOME/findings-db
+Restart=always
+
+[Install]
+WantedBy=multi-user.target"
+  if [ "$(cat "$unit" 2>/dev/null)" != "$conf" ]; then
+    sudo tee "$unit" <<<"$conf" >/dev/null
+    sudo systemctl daemon-reload
+  fi
+  sudo systemctl enable --quiet findings.service
+  sudo systemctl restart findings.service
+  for _ in $(seq 30); do
+    curl -sf -o /dev/null -H 'X-ExeDev-Email: setup@localhost' http://localhost:8000/api/me && return 0
+    sleep 1
+  done
+  echo "vm: the findings server didn't come up:" >&2
+  sudo journalctl -u findings.service -n 20 --no-pager >&2
+  exit 1
+}
+
 cmd_setup() {
   local tmp
   tmp=$(mktemp -d)
@@ -184,6 +216,15 @@ cmd_setup() {
 
   git config --global user.name "$git_name"
   git config --global user.email "$git_email"
+
+  # Every VM reads and writes the findings database with `findings`.
+  mkdir -p ~/.local/bin
+  install -m 0755 "$tmp/vm-findings" ~/.local/bin/findings
+  if [ "$kind" = findings ]; then
+    setup_findings "$tmp"
+    echo "Set up $name as the findings VM: https://$name.exe.xyz/"
+    return 0
+  fi
 
   # tmux starts login shells, which read ~/.profile.
   if [ "$kind" = repo ]; then
@@ -416,6 +457,11 @@ cmd_start() {
   kind=$(cat ~/.config/vm/kind 2>/dev/null || true)
   # VMs set up before kinds existed: having dispatcher.md made a dispatcher.
   [ -n "$kind" ] || { [ -e ~/.config/vm/dispatcher.md ] && kind=dispatcher || kind=classic; }
+  if [ "$kind" = findings ]; then
+    systemctl is-active --quiet findings.service || sudo systemctl restart findings.service
+    echo "The findings server is running: https://$name.exe.xyz/ (no claude on this VM)."
+    return 0
+  fi
   ensure_login
 
   if ! tmux has-session -t claude 2>/dev/null; then

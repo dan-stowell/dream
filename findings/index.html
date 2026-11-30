@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Findings</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/4.3.0/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
+<style>
+:root {
+  --bg: #fbfbfa; --fg: #1d1d1b; --muted: #6b6b66; --line: #e3e2dd; --card: #ffffff;
+  --accent: #2f5fd0; --code: #f2f1ec;
+  --critical: #b3261e; --high: #c4581a; --medium: #a07a00; --low: #3d7a3d; --info: #5b6b7d;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161615; --fg: #e8e7e3; --muted: #9b9a94; --line: #2e2d2a; --card: #1e1e1c;
+    --accent: #8fb0ff; --code: #262623;
+    --critical: #ff8a80; --high: #ffab70; --medium: #e6c35c; --low: #8fcf8f; --info: #a9b7c6;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161615; --fg: #e8e7e3; --muted: #9b9a94; --line: #2e2d2a; --card: #1e1e1c;
+  --accent: #8fb0ff; --code: #262623;
+  --critical: #ff8a80; --high: #ffab70; --medium: #e6c35c; --low: #8fcf8f; --info: #a9b7c6;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, sans-serif; }
+main { max-width: 920px; margin: 0 auto; padding: 16px; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+header h1 { font-size: 20px; margin: 0; }
+header .me { margin-left: auto; color: var(--muted); font-size: 13px; }
+.bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+input, select, textarea, button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+input[type=search] { flex: 1 1 260px; min-width: 0; }
+textarea { width: 100%; min-height: 140px; font-family: ui-monospace, monospace; font-size: 13px; }
+button { cursor: pointer; }
+button.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.muted { color: var(--muted); }
+.list { border-top: 1px solid var(--line); }
+.row { display: block; padding: 10px 2px; border-bottom: 1px solid var(--line); color: inherit; }
+.row:hover { background: var(--card); text-decoration: none; }
+.row .t { font-weight: 600; }
+.row .m { font-size: 13px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
+.sev { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.sev.critical { color: var(--critical); } .sev.high { color: var(--high); } .sev.medium { color: var(--medium); }
+.sev.low { color: var(--low); } .sev.info { color: var(--info); }
+.chip { font-size: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 0 8px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 12px 0; }
+.md { overflow-wrap: anywhere; }
+.md pre { background: var(--code); padding: 8px; border-radius: 6px; overflow-x: auto; font-size: 13px; }
+.md code { background: var(--code); padding: 0 3px; border-radius: 3px; font-size: 13px; }
+.md pre code { padding: 0; background: none; }
+h2 { font-size: 20px; margin: 4px 0 6px; }
+h3 { font-size: 15px; margin: 18px 0 6px; }
+.fields { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 14px; }
+.fields dt { color: var(--muted); }
+.fields dd { margin: 0; overflow-wrap: anywhere; }
+.ev { border-left: 3px solid var(--line); padding: 4px 0 4px 12px; margin: 10px 0; }
+.ev .h { font-size: 13px; color: var(--muted); }
+.ev .k { font-weight: 600; color: var(--fg); }
+.ev.verified, .ev.ran { border-left-color: var(--low); }
+.ev.refuted { border-left-color: var(--critical); }
+form .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-bottom: 8px; }
+form label { display: block; font-size: 13px; color: var(--muted); }
+form label input, form label select { width: 100%; }
+.actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.err { color: var(--critical); white-space: pre-wrap; }
+pre.diff { background: var(--code); padding: 8px; border-radius: 6px; overflow-x: auto; font-size: 12px; max-height: 360px; }
+.stats { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.stats button { font-size: 13px; padding: 2px 8px; }
+.stats button.on { border-color: var(--accent); color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1><a href="#/" style="color:inherit">Findings</a></h1>
+    <a href="#/new">New finding</a>
+    <span class="me" id="me"></span>
+  </header>
+  <div id="view"></div>
+</main>
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const md = s => DOMPurify.sanitize(marked.parse(s || ""));
+let meta = {areas: [], severities: [], statuses: [], kinds: []};
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, {headers: {"Content-Type": "application/json"}, ...opts});
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(body.error || r.statusText); e.body = body; e.status = r.status; throw e; }
+  return body;
+}
+const when = t => t ? new Date(t).toLocaleString(undefined, {dateStyle: "medium", timeStyle: "short"}) : "";
+const options = (list, cur, blank) => (blank ? `<option value="">${blank}</option>` : "") +
+  list.map(v => `<option ${v === cur ? "selected" : ""}>${esc(v)}</option>`).join("");
+const linkify = s => /^https?:\/\//.test(s) ? `<a href="${esc(s)}" target="_blank" rel="noopener">${esc(s)}</a>` : esc(s);
+const idLink = s => /^F\d{4,}$/.test(s) ? `<a href="#/${s}">${s}</a>` : esc(s);
+
+function readState() {
+  const p = new URLSearchParams(location.hash.split("?")[1] || "");
+  return {q: p.get("q") || "", area: p.get("area") || "", status: p.get("status") || "", severity: p.get("severity") || "", sort: p.get("sort") || ""};
+}
+function writeState(st) {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(st)) if (v) p.set(k, v);
+  const h = "#/" + (p.toString() ? "?" + p : "");
+  if (location.hash !== h) history.replaceState(null, "", h);
+}
+
+async function listView() {
+  const st = readState();
+  $("#view").innerHTML = `
+    <div class="bar">
+      <input type="search" id="q" placeholder='Search: words, "a phrase", a file path, F0012' value="${esc(st.q)}">
+      <select id="area">${options(meta.areas, st.area, "Any area")}</select>
+      <select id="severity">${options(meta.severities, st.severity, "Any severity")}</select>
+      <select id="status">${options(meta.statuses, st.status, "Any status")}</select>
+      <select id="sort"><option value="">Recently updated</option><option value="severity" ${st.sort === "severity" ? "selected" : ""}>Most severe</option></select>
+    </div>
+    <div class="muted" id="count"></div>
+    <div class="list" id="rows"></div>`;
+  let timer;
+  const run = async () => {
+    const cur = {q: $("#q").value.trim(), area: $("#area").value, status: $("#status").value, severity: $("#severity").value, sort: $("#sort").value};
+    writeState(cur);
+    const p = new URLSearchParams(Object.entries(cur).filter(([, v]) => v));
+    try {
+      const res = await api("/api/findings?" + p);
+      $("#count").textContent = `${res.total} finding${res.total === 1 ? "" : "s"}`;
+      $("#rows").innerHTML = res.findings.map(f => `
+        <a class="row" href="#/${f.id}">
+          <div class="t">${esc(f.title)}</div>
+          <div class="m"><span class="sev ${esc(f.severity)}">${esc(f.severity)}</span><span>${f.id}</span><span class="chip">${esc(f.area)}</span>
+          <span class="chip">${esc(f.status)}</span><span>${f.evidence} evidence</span><span>updated ${when(f.updated)}</span></div>
+        </a>`).join("") || `<p class="muted">Nothing matches.</p>`;
+    } catch (e) { $("#rows").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  };
+  $("#q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(run, 200); });
+  for (const id of ["area", "severity", "status", "sort"]) $("#" + id).addEventListener("change", run);
+  run();
+}
+
+async function findingView(id) {
+  let f;
+  try { f = await api("/api/findings/" + id); }
+  catch (e) { $("#view").innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  const list = (l, fmt = linkify) => l.length ? l.map(fmt).join("<br>") : `<span class="muted">none</span>`;
+  $("#view").innerHTML = `
+    <div class="muted"><a href="#/">← all findings</a> · ${f.id}</div>
+    <h2>${esc(f.title)}</h2>
+    <div class="m" style="display:flex;gap:10px;flex-wrap:wrap;font-size:13px">
+      <span class="sev ${esc(f.severity)}">${esc(f.severity)}</span><span class="chip">${esc(f.area)}</span><span class="chip">${esc(f.status)}</span>
+      <span class="muted">found by ${esc(f.created_by)}, ${when(f.created)} · updated by ${esc(f.updated_by)}, ${when(f.updated)}</span>
+    </div>
+    <div class="card md">${md(f.summary)}</div>
+    <dl class="fields">
+      ${f.repo ? `<dt>Repo</dt><dd>${esc(f.repo)}</dd>` : ""}
+      <dt>Code</dt><dd>${list(f.refs, esc)}</dd>
+      <dt>Links</dt><dd>${list(f.links)}</dd>
+      <dt>Related</dt><dd>${list(f.related, idLink)}</dd>
+      <dt>Tags</dt><dd>${list(f.tags, esc)}</dd>
+      ${f.source ? `<dt>Source</dt><dd>${linkify(f.source)}</dd>` : ""}
+    </dl>
+    <h3>Evidence</h3>
+    ${f.evidence.map(e => `<div class="ev ${esc(e.kind)}"><div class="h"><span class="k">${esc(e.kind)}</span> · ${esc(e.by)} · ${when(e.at)}</div><div class="md">${md(e.body)}</div></div>`).join("") || `<p class="muted">No evidence yet.</p>`}
+    <div class="card">
+      <form id="evf">
+        <div class="grid">
+          <label>Kind<select name="kind">${options(meta.kinds, "note")}</select></label>
+          <label>Move status to<select name="status">${options(meta.statuses, "", "(unchanged)")}</select></label>
+        </div>
+        <textarea name="body" placeholder="What you read, ran or saw. Markdown. Include the command or invocation link."></textarea>
+        <div class="actions"><button class="primary">Add evidence</button><span class="err" id="everr"></span></div>
+      </form>
+    </div>
+    <details class="card"><summary>Edit</summary>
+      <form id="edf">
+        <label>Title<input name="title" value="${esc(f.title)}"></label>
+        <div class="grid" style="margin-top:8px">
+          <label>Area<input name="area" value="${esc(f.area)}" list="areas"></label>
+          <label>Severity<select name="severity">${options(meta.severities, f.severity)}</select></label>
+          <label>Status<select name="status">${options(meta.statuses, f.status)}</select></label>
+          <label>Repo<input name="repo" value="${esc(f.repo || "")}"></label>
+        </div>
+        <label>Summary (Markdown)<textarea name="summary">${esc(f.summary)}</textarea></label>
+        <label>Code refs, one per line (path:line@commit)<textarea name="refs" style="min-height:60px">${esc(f.refs.join("\n"))}</textarea></label>
+        <label>Links, one per line<textarea name="links" style="min-height:60px">${esc(f.links.join("\n"))}</textarea></label>
+        <label>Related findings, one per line<textarea name="related" style="min-height:40px">${esc(f.related.join("\n"))}</textarea></label>
+        <label>Tags, one per line<textarea name="tags" style="min-height:40px">${esc(f.tags.join("\n"))}</textarea></label>
+        <label>Why (for the history)<input name="note"></label>
+        <div class="actions"><button class="primary">Save</button><span class="err" id="ederr"></span></div>
+      </form>
+      <datalist id="areas">${meta.areas.map(a => `<option>${esc(a)}</option>`).join("")}</datalist>
+    </details>
+    <details class="card" id="hist"><summary>History</summary><div id="histbody" class="muted">Loading…</div></details>`;
+  $("#evf").addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const d = new FormData(ev.target);
+    try {
+      await api(`/api/findings/${id}/evidence`, {method: "POST", body: JSON.stringify({kind: d.get("kind"), body: d.get("body"), status: d.get("status")})});
+      findingView(id);
+    } catch (e) { $("#everr").textContent = e.message; }
+  });
+  $("#edf").addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const d = new FormData(ev.target);
+    const lines = k => d.get(k).split("\n").map(s => s.trim()).filter(Boolean);
+    const body = {rev: f.rev, title: d.get("title"), area: d.get("area"), severity: d.get("severity"), status: d.get("status"),
+      repo: d.get("repo"), summary: d.get("summary"), refs: lines("refs"), links: lines("links"), related: lines("related"), tags: lines("tags"), note: d.get("note")};
+    try { await api(`/api/findings/${id}`, {method: "PATCH", body: JSON.stringify(body)}); findingView(id); }
+    catch (e) { $("#ederr").textContent = e.message; }
+  });
+  $("#hist").addEventListener("toggle", async () => {
+    if (!$("#hist").open) return;
+    const h = await api(`/api/findings/${id}/history`);
+    $("#histbody").innerHTML = h.map(c => `<div style="margin:10px 0"><div><b>${esc(c.what)}</b></div>
+      <div class="muted" style="font-size:13px">${esc(c.by)} · ${when(c.at)} · ${esc(c.commit)}</div>
+      <details><summary class="muted" style="font-size:13px">diff</summary><pre class="diff">${esc(c.diff)}</pre></details></div>`).join("");
+  });
+}
+
+function newView() {
+  $("#view").innerHTML = `
+    <div class="muted"><a href="#/">← all findings</a></div>
+    <h2>New finding</h2>
+    <form id="nf" class="card">
+      <label>Title<input name="title" placeholder="What goes wrong, in one line"></label>
+      <div class="grid" style="margin-top:8px">
+        <label>Area<input name="area" list="areas" value="security"></label>
+        <label>Severity<select name="severity">${options(meta.severities, "medium")}</select></label>
+        <label>Status<select name="status">${options(meta.statuses, "suspected")}</select></label>
+        <label>Repo<input name="repo" value="buildbuddy"></label>
+      </div>
+      <label>Summary (Markdown): what goes wrong, who's affected, why it matters<textarea name="summary"></textarea></label>
+      <label>Code refs, one per line (path:line@commit)<textarea name="refs" style="min-height:60px"></textarea></label>
+      <label>Links, one per line<textarea name="links" style="min-height:60px"></textarea></label>
+      <label>First evidence: what you read, ran or saw<textarea name="evidence" style="min-height:80px"></textarea></label>
+      <label>Evidence kind<select name="kind">${options(meta.kinds, "read")}</select></label>
+      <div class="actions"><button class="primary">Create</button></div>
+      <div id="nerr" class="err"></div>
+      <datalist id="areas">${meta.areas.map(a => `<option>${esc(a)}</option>`).join("")}</datalist>
+    </form>`;
+  let force = false;
+  $("#nf").addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const d = new FormData(ev.target);
+    const lines = k => d.get(k).split("\n").map(s => s.trim()).filter(Boolean);
+    const body = {title: d.get("title"), area: d.get("area"), severity: d.get("severity"), status: d.get("status"), repo: d.get("repo"),
+      summary: d.get("summary"), refs: lines("refs"), links: lines("links"), force,
+      evidence: d.get("evidence").trim() ? [{kind: d.get("kind"), body: d.get("evidence")}] : []};
+    try { const f = await api("/api/findings", {method: "POST", body: JSON.stringify(body)}); location.hash = "#/" + f.id; }
+    catch (e) {
+      if (e.status === 409 && e.body.similar) {
+        force = true;
+        $("#nerr").innerHTML = `These look similar. Add evidence to one of them instead, or press Create again if it's a different problem:<br>` +
+          e.body.similar.map(s => `<a href="#/${s.id}" target="_blank">${s.id}</a> ${esc(s.title)} <span class="muted">(${esc(s.why)})</span>`).join("<br>");
+      } else $("#nerr").textContent = e.message;
+    }
+  });
+}
+
+async function route() {
+  const path = location.hash.replace(/^#\/?/, "").split("?")[0];
+  if (path === "new") newView();
+  else if (/^F\d{4,}$/.test(path)) findingView(path);
+  else listView();
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", route);
+(async () => {
+  try { meta = await api("/api/me"); $("#me").textContent = meta.who; } catch (e) {}
+  route();
+})();
+</script>
+</body>
+</html>
