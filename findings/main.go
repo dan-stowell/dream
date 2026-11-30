@@ -810,6 +810,8 @@ func (s *store) addEvidence(w http.ResponseWriter, r *http.Request, by string) {
 		Kind   string `json:"kind"`
 		Body   string `json:"body"`
 		Status string `json:"status"` // optionally move the status in the same commit
+		By     string `json:"by"`     // for imports: who learned it originally
+		At     string `json:"at"`     // and when (RFC 3339)
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpError(w, http.StatusBadRequest, "%v", err)
@@ -841,6 +843,16 @@ func (s *store) addEvidence(w http.ResponseWriter, r *http.Request, by string) {
 		n = f.Evidence[len(f.Evidence)-1].N + 1
 	}
 	e := Evidence{N: n, At: now(), By: by, Kind: req.Kind, Body: strings.TrimSpace(req.Body)}
+	if req.By != "" {
+		e.By = oneLine(req.By) + " (recorded by " + by + ")"
+	}
+	if req.At != "" {
+		if !validTime(req.At) {
+			httpError(w, http.StatusBadRequest, "at: an RFC 3339 time")
+			return
+		}
+		e.At = req.At
+	}
 	if err := s.writeEvidence(id, e); err != nil {
 		httpError(w, http.StatusInternalServerError, "%v", err)
 		return
@@ -849,7 +861,7 @@ func (s *store) addEvidence(w http.ResponseWriter, r *http.Request, by string) {
 	if req.Status != "" {
 		f.Status = req.Status
 	}
-	f.Updated, f.UpdatedBy, f.Rev = e.At, by, rev()
+	f.Updated, f.UpdatedBy, f.Rev = now(), by, rev()
 	msg := "evidence (" + req.Kind + ")"
 	if req.Status != "" && req.Status != old.Status {
 		msg += ", status " + req.Status
