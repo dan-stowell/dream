@@ -75,6 +75,14 @@ database (`findings`, as the VM notes say), and a line under Noticed. What
 you learn that's worth keeping (a measurement, why an approach failed) goes
 in as a finding too, area `research`, or in the plan's dropped line.
 
+## The expectations sheet
+
+When the goal touches behaviour others rely on, keep a short sheet beside
+the goal file, `~/notes/expectations.md`: the basic operations (a glossary),
+the properties that should hold over them in plain words with where each is
+upheld and how it's checked, and state machines drawn where there are any.
+It's what Dan shares with his teammates; keep it to a page or two.
+
 ## Talking to Dan
 
 When he asks where things stand, answer from the goal file: the status

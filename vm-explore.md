@@ -46,6 +46,28 @@ Nothing here has to turn into a change, and nothing waits on a review.
   `explore-<topic>`. Commit freely there; never push to buildbuddy-io, and
   open nothing (no PRs, Gerrit changes or issues) unless Dan asks.
 
+## The expectations sheet
+
+The thing Dan shares with his teammates from an exploration is not the
+notes or a long report but a short sheet, one or two pages, kept as
+`~/explore/<topic>/expectations.html` (and linked from the index), once a
+topic has enough substance:
+
+- **Basic operations:** a glossary of the nouns and verbs, a line each.
+- **Expectations:** properties that should hold over those operations, in
+  plain words ("a lease has one holder", "usage is counted exactly once").
+  For each: where it's upheld today (file:line, or "by convention"),
+  whether it holds, and the findings that break it.
+- **State machines, drawn:** states, transitions, who makes each, and what
+  a crash or retry does, as diagrams.
+- **How each could be enforced:** the type, lint, test, runtime check or
+  explicit state machine that could carry it, marked as a guess or as
+  measured.
+
+It's not a spec and not a summary of the work: it's what a teammate needs
+to know the expectations once they know the basic operations. No narrative,
+no history of how you got there; that stays in `notes.md`.
+
 ## Pushback, when asked
 
 Dan may want an idea poked at without it becoming a gate. When he asks
