@@ -76,7 +76,7 @@ const (
 // The files vm-child setup needs, besides the generated config and secrets.
 var bundleFiles = []string{
 	"vm-CLAUDE.md", "vm-CLAUDE-buildbuddy.md", "vm-CLAUDE-github.md", "vm-coordinator.md",
-	"vm-coordinator-shelley.md", "vm-dispatcher.md", "vm-hunter.md", "vm-goal.md", "vm-explore.md", "vm-pr-watch", "vm-gerrit-push", "vm-reviewers.md", "vm-watch-paths", "vm-agents/*.md",
+	"vm-coordinator-shelley.md", "vm-dispatcher.md", "vm-hunter.md", "vm-goal.md", "vm-explore.md", "vm-answers.md", "vm-pr-watch", "vm-gerrit-push", "vm-reviewers.md", "vm-watch-paths", "vm-agents/*.md",
 	"vm-CLAUDE-local.md", "vm-findings", "vm-findings-app.md",
 }
 
@@ -93,6 +93,8 @@ var (
 //     (vm-goal.md), with the goal and its context
 //   - explore: open-ended exploration of the buildbuddy code with Dan
 //     (vm-explore.md): pages and notes, no PR pipeline
+//   - answers: answers Dan's questions and distills them (vm-answers.md),
+//     wired like explore, with pages served from ~/answers
 //   - repo: research on one OWNER/REPO through the exe.dev GitHub integration,
 //     with none of the buildbuddy setup, and runs of the repo's overnight.sh.
 //     For local/NAME the repo lives only on the VM, seeded once from the git
@@ -117,7 +119,7 @@ func (k *kindSpec) check() error {
 	switch k.Kind {
 	case "", "classic":
 		k.Kind = "classic"
-	case "dispatcher", "explore", "findings":
+	case "dispatcher", "explore", "answers", "findings":
 	case "hunter":
 		if k.Target == "" {
 			return errors.New("a hunter needs a target")
@@ -151,7 +153,7 @@ func (k kindSpec) apply(m *managed) {
 // managed is a VM this app made or adopted. Only these get jobs, secrets and
 // backups.
 type managed struct {
-	Kind       string    `json:"kind"`           // classic, dispatcher, hunter, goal, explore, repo or findings
+	Kind       string    `json:"kind"`           // classic, dispatcher, hunter, goal, explore, answers, repo or findings
 	Repo       string    `json:"repo,omitempty"` // a repo VM's OWNER/REPO
 	Hunt       *hunt     `json:"hunt,omitempty"` // a hunter's brief
 	Goal       *goal     `json:"goal,omitempty"` // a goal VM's goal
@@ -988,6 +990,7 @@ var backupPaths = []struct{ from, to string }{
 	{"notes/", "notes/"},
 	{"side-llm/", "side-llm/"},
 	{"explore/", "explore/"},
+	{"answers/", "answers/"},
 }
 
 func backupPath(name string) (string, bool) {

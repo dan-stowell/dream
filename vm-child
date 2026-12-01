@@ -359,13 +359,14 @@ TOML
     # A research VM: no helper personas, no coordinator role, no Shelley hook.
     for f in "$tmp"/vm-agents/*.md; do rm -f ~/.claude/agents/"${f##*/}"; done
     rm -f ~/.config/vm/coordinator.md ~/.config/vm/coordinator-shelley.md ~/.config/shelley/hooks/system-prompt
-  elif [ "$kind" = explore ]; then
+  elif [ "$kind" = explore ] || [ "$kind" = answers ]; then
     # Open-ended exploration with Dan: helpers on hand (an adversary for
     # pushback when he asks), but no coordinator role and no PR pipeline.
     cp "$tmp"/vm-agents/*.md ~/.claude/agents/
     rm -f ~/.config/vm/coordinator.md ~/.config/vm/coordinator-shelley.md
-    sed "s|VMNAME|$name|g" "$tmp/vm-explore.md" >~/.config/vm/explore.md
-    mkdir -p ~/explore
+    # An answers VM is wired the same way, with its own notes and pages dir.
+    sed "s|VMNAME|$name|g" "$tmp/vm-$kind.md" >~/.config/vm/explore.md
+    mkdir -p ~/explore ~/answers
     cat >~/.config/shelley/hooks/system-prompt <<'EOF'
 #!/bin/sh
 prompt=$(cat)
@@ -516,10 +517,10 @@ cmd_start() {
         cmd+=' --append-system-prompt "$(cat ~/.config/vm/coordinator.md; echo; cat ~/.config/vm/hunter.md)"'
         [ -n "$prompt" ] || prompt='Start the hunt in your notes: read the ticket first if there is one, then begin the first round.'
         ;;
-      explore)
+      explore | answers)
         cmd+=' --append-system-prompt "$(cat ~/.config/vm/explore.md)"'
         # Its pages, at https://NAME.exe.xyz:8000/, private to the VM's users.
-        tmux has-session -t pages 2>/dev/null || tmux new-session -d -s pages -c "$HOME" 'python3 -m http.server 8000 -d ~/explore'
+        tmux has-session -t pages 2>/dev/null || tmux new-session -d -s pages -c "$HOME" "python3 -m http.server 8000 -d ~/$kind"
         ;;
       repo | findings) ;;
       *) cmd+=' --append-system-prompt "$(cat ~/.config/vm/coordinator.md)"' ;;
@@ -645,7 +646,7 @@ cmd_backup() {
     # transcripts, and so does the log side-llm kept before it was retired.
     # An explorer's pages and notes live in explore.
     # Work that lives only in git on this VM is in .cache/vm-backup/git.
-    for p in .claude/projects .claude/history.jsonl .codex/sessions threads.md watch-terms notes side-llm explore .cache/vm-backup/git; do
+    for p in .claude/projects .claude/history.jsonl .codex/sessions threads.md watch-terms notes side-llm explore answers .cache/vm-backup/git; do
       [ ! -e "$p" ] || find "$p" -type f "${newer[@]}" -printf '%s %p\0'
     done
     for p in "${files[@]}"; do printf '%s %s\0' "$(stat -c %s "$p")" "$p"; done
