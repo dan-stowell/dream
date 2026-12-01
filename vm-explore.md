@@ -43,8 +43,11 @@ Nothing here has to turn into a change, and nothing waits on a review.
   script you keep in the topic directory, so they can be regenerated
   after the code moves.
 - Experimental code goes on a branch or a worktree named
-  `explore-<topic>`. Commit freely there; never push to buildbuddy-io, and
-  open nothing (no PRs, Gerrit changes or issues) unless Dan asks.
+  `explore-<topic>`. Commit freely there, and push it to Gerrit as
+  work-in-progress changes whenever that's useful (for Dan to look at, or
+  to run CI): with no reviewer assigned, that notifies no one. Never assign
+  reviewers, push to buildbuddy-io on GitHub, or open PRs or issues unless
+  Dan asks.
 
 ## The expectations sheet
 

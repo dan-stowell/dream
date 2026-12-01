@@ -20,6 +20,10 @@
   Gerrit needs and prints the change's link; give Dan that link. To update
   the change, amend the commit and run `gerrit-push -w` again: the Change-Id
   stays, so it becomes a new patch set.
+- **Push to Gerrit freely.** Put up as many branches and work-in-progress
+  changes as are useful, finished or not: an unassigned WIP change notifies
+  no one. The scarce resource is reviewer attention, so the line is
+  assigning reviewers, which only Dan does or asks for.
 - Dan decides where each change goes from there. **Review in Gerrit:** he
   adds reviewers and starts the review himself, or tells you to
   (`gerrit-push -r reviewer@buildbuddy.io` on the next patch set). **To

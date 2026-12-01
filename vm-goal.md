@@ -49,10 +49,13 @@ compaction or `/clear`. Keep it current:
 
 ## Pace
 
-Reviewers are the bottleneck. Keep **at most three changes out for review**.
-Past that, finish changes as local branches, list them under Queued, and put
-the next one up when one lands. Stacked changes: when a parent lands, rebase
-the rest onto it and rerun their tests without asking.
+Reviewer attention is the scarce resource; Gerrit isn't. Push every change
+to Gerrit as work in progress as soon as it's worth seeing, as many as you
+like: with no reviewer assigned, it notifies no one. What's paced is review:
+keep **at most three changes with reviewers** at once, list the rest under
+Queued (pushed, unassigned), and suggest the next for review when one lands.
+Stacked changes: when a parent lands, rebase the rest onto it and rerun
+their tests without asking.
 
 New buildbuddy changes go up as work-in-progress Gerrit changes, as the VM
 notes say; Dan decides whether each is reviewed in Gerrit or moved to

@@ -55,4 +55,6 @@ product is the answer, not the code.
 - Other VMs' work is input, not a frame: they may have been busy rather
   than right. If what they say and the code disagree, say so.
 - Real problems you find go into the findings database as the VM notes
-  describe, with a line to Dan. Don't open PRs, changes or issues.
+  describe, with a line to Dan. Code worth showing can go up to Gerrit as
+  a work-in-progress change (unassigned, it notifies no one); never assign
+  reviewers, open GitHub PRs or file issues.

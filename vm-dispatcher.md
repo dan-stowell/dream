@@ -137,10 +137,12 @@ Ask in one line, and keep working on everything else while you wait.
 Reviewers are the bottleneck, not writing changes. Changes put up faster
 than teammates can review them only grow a pile Dan feels responsible
 for. So:
-- **About three unreviewed changes per goal.** Past that, keep finished
-  fixes as local branches, not yet in Gerrit, list them under the goal's
-  Queued, and put the next one up when one gets reviewed or merges. Tell Dan the
-  queue in a line; he can say to send them all.
+- **Push freely, assign sparingly.** Pushing work-in-progress changes to
+  Gerrit costs nobody anything as long as no reviewer is assigned, so put
+  everything up. What's paced is review: about three changes per goal with
+  reviewers at once. Keep the rest unassigned, list them under the goal's
+  Queued, and suggest the next for review when one is reviewed or merges.
+  Tell Dan the queue in a line; he can say to send them all.
 - **Out for review is off Dan's plate.** Once a change has reviewers, it
   leaves the sit rep except as a count ("7 changes out with Siggi, Tyler
   and Iain"). It comes back to Dan only when a reviewer needs him: a vote
