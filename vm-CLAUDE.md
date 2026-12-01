@@ -13,6 +13,8 @@ branch, rather than piling it onto one branch.
   jobs and leaves outputs in the remote cache instead of the runner's disk.
   Don't lower `--jobs`. `bazel` and `bazelisk` are aliases for `bb`, and
   `BUILDBUDDY_API_KEY` is already set.
+  `BUILDBUDDY_DEV_API_KEY`, when set, is a key for BuildBuddy's dev
+  deployment: use it to exercise changes against dev, never for RBE builds.
 - Run remote work through `bb remote` only, never `bb execute`: `bb execute`
   produces no invocation, so there's no link to share or inspect.
 - Never build or test on the VM itself (plain `bb build`, `bb test`,

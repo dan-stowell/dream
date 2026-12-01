@@ -221,6 +221,7 @@ type server struct {
 	self                 string
 	client               *http.Client
 	gh, bb               string
+	bbDev                string // optional: a key for the BuildBuddy dev deployment
 
 	mu       sync.Mutex
 	vms      map[string]*managed
@@ -238,6 +239,7 @@ func main() {
 		emails: map[string]bool{}, vms: map[string]*managed{}, lastPoll: map[string]time.Time{},
 		client: &http.Client{Timeout: 2 * time.Minute}, wake: make(chan struct{}),
 		gh: os.Getenv("VM_GITHUB_TOKEN"), bb: os.Getenv("VM_BUILDBUDDY_API_KEY"),
+		bbDev: os.Getenv("VM_BUILDBUDDY_DEV_API_KEY"),
 		nextID: time.Now().Unix(), // so an agent reporting on a job from before a restart can't hit a new one
 	}
 	if s.repo == "" {
@@ -1221,9 +1223,9 @@ func (s *server) agentBundle(w http.ResponseWriter, r *http.Request) {
 	}
 	// A repo VM gets no GitHub token or BuildBuddy key: it reaches its repo
 	// through the exe.dev integration.
-	secrets := vars("gh_token", s.gh, "bb_api_key", s.bb)
+	secrets := vars("gh_token", s.gh, "bb_api_key", s.bb, "bb_dev_api_key", s.bbDev)
 	if private {
-		secrets = vars("gh_token", "", "bb_api_key", "")
+		secrets = vars("gh_token", "", "bb_api_key", "", "bb_dev_api_key", "")
 	}
 	gen := map[string][]byte{
 		"config": vars("name", vm, "kind", kind, "dispatcher", dispatcher, "repo", m.Repo,

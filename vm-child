@@ -224,9 +224,9 @@ cmd_setup() {
   (umask 077 && ctl_curl "$ctl/agent/bundle" | tar -xzm -C "$tmp")
   # config sets name, kind (classic, dispatcher, hunter, explore or repo), repo,
   # hunt_target, hunt_priorities, hunt_ticket, goal_text, goal_context, git_name, git_email,
-  # shelley_model and claude_email; secrets sets gh_token and bb_api_key
-  # (both empty for a repo VM).
-  local kind='' dispatcher='' repo='' hunt_target='' hunt_priorities='' hunt_ticket='' goal_text='' goal_context=''
+  # shelley_model and claude_email; secrets sets gh_token, bb_api_key and bb_dev_api_key
+  # (all empty for a repo VM; the dev key is optional).
+  local kind='' dispatcher='' repo='' hunt_target='' hunt_priorities='' hunt_ticket='' goal_text='' goal_context='' bb_dev_api_key=''
   . "$tmp/config"
   . "$tmp/secrets"
   [ -n "$kind" ] || kind=${dispatcher:+dispatcher}
@@ -258,7 +258,10 @@ cmd_setup() {
     else
       echo "warning: GitHub rejected the token; gh and private repos won't work until it's replaced" >&2
     fi
-    (umask 077 && printf 'export BUILDBUDDY_API_KEY=%q\n' "$bb_api_key" >~/.config/vm/env)
+    (umask 077 && {
+      printf 'export BUILDBUDDY_API_KEY=%q\n' "$bb_api_key"
+      [ -z "$bb_dev_api_key" ] || printf 'export BUILDBUDDY_DEV_API_KEY=%q\n' "$bb_dev_api_key"
+    } >~/.config/vm/env)
   fi
   grep -q 'config/vm/env' ~/.profile || echo '[ -f ~/.config/vm/env ] && . ~/.config/vm/env' >>~/.profile
 
