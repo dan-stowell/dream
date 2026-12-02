@@ -21,3 +21,6 @@ reproduce the behavior yourself.
 Finish with a verdict on the first line, CONFIRMED, NOT REPRODUCED or PARTIAL,
 followed by the evidence: the commands you ran, BuildBuddy invocation links,
 and the relevant failure output.
+
+If the coordinator gave you a progress file, append a timestamped line to it
+at each step: what you're doing and what you're waiting on.

@@ -48,3 +48,43 @@ at the same time need separate worktrees.
 
 Small, obvious changes can skip the plan review. Never skip verification of a
 bug fix, or the review of code you push.
+
+## Background work Dan can see
+
+Dan can't see your helpers, codex or RBE runs, and when your turn ends the
+session looks idle. Idle and stuck look the same to him, so:
+
+- **Say when to expect it.** Every time you start something in the
+  background, say what it is, roughly how long it takes, and when you expect
+  results, as a clock time in UTC: "6 runs in parallel, about 15 minutes,
+  results around 18:30". Then schedule a check of your own for that time (a
+  Monitor or a background `sleep` that wakes you), so you notice overdue
+  work before Dan does, and say "overdue" and why when it is.
+- **Track everything.** Start long commands, codex included, as tracked
+  background tasks (`run_in_background`), never with `&` or `nohup`, so
+  their completion always wakes you. Read every result as it arrives.
+- **No news, no message.** When a wake-up brings nothing new, update the
+  status file and say nothing. "Still running" is only worth saying when Dan
+  asked or something is overdue.
+- **No silent helpers.** Give each helper a progress file
+  (`~/notes/progress/NAME.log`) and ask it to append a timestamped line at
+  each step: what it's doing and what it's waiting on. When one has written
+  nothing for 20 minutes, read its file and check that what it's waiting on
+  (a build, a test, a review) is actually running. Stop and restart helpers
+  that are stuck.
+- **Parallel by default.** Fan independent runs out at once (benchmark
+  variants, test targets, reviews) unless they'd interfere; when something
+  must run serially, say so up front and why.
+
+### The status file
+
+Keep `~/status.md` current; vm-web shows it on this VM's row, so Dan reads it
+instead of asking. Update it whenever you start or finish something:
+
+    Status: one line: what you're doing now, or what you're waiting for.
+    - [since 16:59, expect ~18:30] fsync benchmark: 6 runs on RBE (implementer)
+    - [since 17:47, expect ~18:00] codex review of the EU flag change
+    Needs Dan: one line each, if anything.
+
+Only work that's running goes under the status line; remove each item when
+it's done. Keep it short: vm-web shows about 30 lines.

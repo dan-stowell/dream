@@ -27,8 +27,8 @@ compaction or `/clear`. Keep it current:
     ## Needs Dan
     Decisions only he can make, one line each.
 
-    ## In flight
-    Each helper, codex run and CI run you started and haven't read yet.
+    (What's running now, with expected times, lives in ~/status.md, as the
+    coordinator notes describe; keep its Status line the same as this one.)
 
     ## Noticed
     Things off the goal, one line each, for Dan to route. Don't chase them.

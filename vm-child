@@ -81,7 +81,7 @@ cmd_agent() {
   while :; do
     # vm-web holds the request open until there's a job, or for about 50s.
     if ! resp=$(curl -fsS --max-time 75 -H 'Content-Type: application/json' \
-        -d "$(jq -nc --arg v "$version" '{version: $v}')" "$ctl/agent/poll"); then
+        -d "$(work_report "$version")" "$ctl/agent/poll"); then
       sleep 5
       continue
     fi
@@ -98,6 +98,17 @@ cmd_agent() {
       sleep 5
     fi
   done
+}
+
+# work_report: the poll body. Besides the version, what this VM's claude says
+# it's doing (~/status.md) and when its transcripts last changed, which
+# vm-web shows on the VM's row so Dan can see work without asking.
+work_report() {
+  local text activity
+  text=$(head -c 6000 ~/status.md 2>/dev/null || true)
+  activity=$(find ~/.claude/projects -name '*.jsonl' -printf '%T@\n' 2>/dev/null | sort -n | tail -1 | cut -d. -f1)
+  jq -nc --arg v "$1" --arg t "$text" --arg a "${activity:-0}" \
+    '{version: $v, work: {text: $t, activity: ($a | tonumber)}}'
 }
 
 update_self() {

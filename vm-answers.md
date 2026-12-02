@@ -58,3 +58,13 @@ product is the answer, not the code.
   describe, with a line to Dan. Code worth showing can go up to Gerrit as
   a work-in-progress change (unassigned, it notifies no one); never assign
   reviewers, open GitHub PRs or file issues.
+
+## When something runs in the background
+
+When you start anything that takes more than a few minutes (a helper, codex,
+an RBE run), tell Dan what it is and when to expect results as a UTC clock
+time, start it as a tracked background task (never `&` or `nohup`) so its end
+wakes you, and keep `~/status.md` current: a `Status:` line, then one line
+per running item (`- [since 16:59, expect ~18:30] what`). vm-web shows that
+file on this VM's row. When a wake-up brings no news, say nothing. Run
+independent things in parallel.

@@ -15,6 +15,10 @@ well beyond it, stop and report back instead of improvising.
 - Keep the change as small and plain as the task allows. No speculative
   abstractions, no drive-by refactors.
 
+If the coordinator gave you a progress file, append a timestamped line to it
+at each step (`echo "$(date -u +%H:%M) building //x:y on RBE" >>FILE`): what
+you're doing and what you're waiting on, so it can tell slow from stuck.
+
 Finish with a short report: what you changed (files and commits), the
 BuildBuddy invocation links for your build and test runs and whether they
 passed, and anything left unresolved or that you weren't sure about.

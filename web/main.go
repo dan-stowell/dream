@@ -169,6 +169,14 @@ type hunt struct {
 
 // goal is an engineering goal VM's brief: the end state, and anything that
 // helps (why, links, constraints, who reviews).
+// workStatus is what a VM's agent last reported: its claude's ~/status.md
+// and when its transcripts last changed.
+type workStatus struct {
+	Text     string    `json:"text"`
+	Activity time.Time `json:"activity,omitzero"`
+	At       time.Time `json:"at"`
+}
+
 type goal struct {
 	Goal    string `json:"goal"`
 	Context string `json:"context,omitempty"`
@@ -228,6 +236,7 @@ type server struct {
 	jobs     []*job
 	nextID   int64
 	lastPoll map[string]time.Time
+	work     map[string]workStatus // what each VM's claude says it's doing
 	wake     chan struct{} // closed and replaced whenever a job is queued
 }
 
@@ -236,7 +245,7 @@ func main() {
 	home, _ := os.UserHomeDir()
 	s := &server{
 		repo: *repoDir, backups: *backupDir, state: *stateFile,
-		emails: map[string]bool{}, vms: map[string]*managed{}, lastPoll: map[string]time.Time{},
+		emails: map[string]bool{}, vms: map[string]*managed{}, lastPoll: map[string]time.Time{}, work: map[string]workStatus{},
 		client: &http.Client{Timeout: 2 * time.Minute}, wake: make(chan struct{}),
 		gh: os.Getenv("VM_GITHUB_TOKEN"), bb: os.Getenv("VM_BUILDBUDDY_API_KEY"),
 		bbDev: os.Getenv("VM_BUILDBUDDY_DEV_API_KEY"),
@@ -462,6 +471,9 @@ func (s *server) listVMs(w http.ResponseWriter, r *http.Request) {
 			v["managed"] = m
 			if t, ok := s.lastPoll[name]; ok {
 				v["agent_seen"] = t
+			}
+			if ws, ok := s.work[name]; ok {
+				v["work"] = ws
 			}
 		}
 	}
@@ -693,6 +705,7 @@ func (s *server) deleteVM(j *job) {
 	s.mu.Lock()
 	delete(s.vms, j.VM)
 	delete(s.lastPoll, j.VM)
+	delete(s.work, j.VM)
 	s.saveLocked()
 	s.mu.Unlock()
 	s.appendLog(j, "Deleted.\n")
@@ -734,6 +747,7 @@ func (s *server) forgetVM(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.Unlock()
 	delete(s.vms, r.PathValue("name"))
 	delete(s.lastPoll, r.PathValue("name"))
+	delete(s.work, r.PathValue("name"))
 	if err := s.saveLocked(); err != nil {
 		httpError(w, http.StatusInternalServerError, "%v", err)
 		return
@@ -1095,8 +1109,23 @@ func (s *server) scriptVersion() string {
 // agentPoll hands the agent its VM's next job, waiting up to 50s for one.
 func (s *server) agentPoll(w http.ResponseWriter, r *http.Request) {
 	vm := r.Header.Get("X-Exedev-Source-Vm")
-	var req struct{ Version string }
-	json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req)
+	var req struct {
+		Version string
+		Work    *struct {
+			Text     string
+			Activity int64
+		}
+	}
+	json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384)).Decode(&req)
+	if req.Work != nil {
+		ws := workStatus{Text: req.Work.Text, At: time.Now()}
+		if req.Work.Activity > 0 {
+			ws.Activity = time.Unix(req.Work.Activity, 0)
+		}
+		s.mu.Lock()
+		s.work[vm] = ws
+		s.mu.Unlock()
+	}
 	// An agent running an old vm-child updates before it gets a job, so the
 	// job runs with the current script.
 	if v := s.scriptVersion(); req.Version != "" && req.Version != v {

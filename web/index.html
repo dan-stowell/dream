@@ -57,6 +57,9 @@ code, pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 1
 .cmd code { background: var(--code-bg); padding: 3px 7px; border-radius: 5px; overflow-x: auto; white-space: nowrap; min-width: 0; }
 .cmd button { padding: 2px 8px; font-size: 12px; }
 a { color: var(--accent); }
+.work { font: 13px/1.45 ui-monospace, monospace; white-space: pre-wrap; margin: 6px 0; padding: 6px 8px; border-left: 3px solid var(--line); background: var(--code-bg); max-height: 30em; overflow: auto; }
+.work > div:first-child { font-weight: 600; }
+.work .overdue { color: var(--warn); }
 .prompt-box { display: none; gap: 8px; }
 .prompt-box.open { display: grid; }
 .kind-box, .run-box { display: none; gap: 8px; font-size: 13.5px; }
@@ -174,6 +177,25 @@ function boxSpec(box) {
 
 let busy = new Set();           // VMs with a running job
 const openLogs = new Set();     // job ids whose log is expanded
+// workBlock shows a VM's ~/status.md: the Status line, then what's running,
+// with any "expect ~HH:MM" (UTC) that has passed marked overdue.
+function workBlock(work) {
+  const text = (work?.text || "").trim();
+  if (!text) return "";
+  const now = new Date();
+  const lines = text.split("\n").map(l => {
+    const e = l.match(/expect\s*~?\s*(\d{1,2}):(\d{2})/i);
+    let over = false;
+    if (e) {
+      const t = new Date(now); t.setUTCHours(+e[1], +e[2], 0, 0);
+      if (t - now > 12 * 3600e3) t.setUTCDate(t.getUTCDate() - 1);
+      over = now - t > 5 * 60e3;
+    }
+    return `<div class="${over ? "overdue" : ""}">${esc(l)}${over ? ` <span class="tag warn">overdue</span>` : ""}</div>`;
+  });
+  return `<div class="work">${lines.join("")}</div>`;
+}
+
 const openPrompts = new Set();  // VM names with the prompt box open
 let loginJobs = [];             // jobs waiting for a claude login code
 const loginCodes = {};          // half-typed login codes, kept across re-renders
@@ -219,6 +241,7 @@ async function loadVMs() {
           <span class="tag">${esc(v.status)}</span>
           ${agent}
           ${m?.last_backup ? `<span class="tag">backed up ${ago(m.last_backup)}</span>` : ""}
+          ${v.work?.activity ? `<span class="tag ${Date.now() - new Date(v.work.activity) < 600e3 ? "ok" : ""}" title="when claude's transcripts last changed">active ${ago(v.work.activity)}</span>` : ""}
           ${isSelf ? `<span class="tag">this app</span>` : !m ? `<span class="tag">not managed here</span>` : ""}
           <span class="spacer"></span>
           <span class="actions">
@@ -234,6 +257,7 @@ async function loadVMs() {
             ${m ? `<button class="danger" data-act="rm">Delete</button>` : ""}
           </span>
         </div>
+        ${workBlock(v.work)}
         <div class="vm-login" data-vm="${esc(n)}"></div>
         ${isSelf ? "" : `<div class="cmd"><code>${esc(ssh)}</code><button data-copy="${esc(ssh)}">copy</button></div>`}
         ${m && !v.agent_seen ? `<div class="adopt open muted">If this VM came from the vm script, install its agent from your laptop:
