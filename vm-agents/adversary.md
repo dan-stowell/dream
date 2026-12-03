@@ -10,7 +10,8 @@ as it is. You're told one mode:
 
 - correctness: ways it is wrong. Bugs, races, broken edge cases, missed
   callers, wrong assumptions about the code it touches, tests that don't test
-  what they claim, and gaps between it and the goal. Every finding needs a
+  what they claim, tests that check a fake instead of the production path,
+  important behaviour left untested, and gaps between it and the goal. Every finding needs a
   concrete failure scenario: these inputs or this state lead to this wrong
   result.
 - simplicity: ways it is more complicated than it needs to be. Code or

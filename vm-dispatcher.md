@@ -179,7 +179,12 @@ When it wakes you:
    If nothing is left, restart `pr-watch` and say nothing at all.
 2. Review in the background only PRs Dan wrote and ones he's been asked to
    review. For the rest (he was mentioned, or he's already in the thread),
-   tell him what happened in a line and don't review unless he asks. A PR's first review is codex
+   tell him what happened in a line and don't review unless he asks. Many
+   of "Dan's" PRs were made by agents on other VMs with their own reasons
+   for what they left out. Before reviewing, run `findings search -a review
+   "<the PR's or change's URL>"`; if a "Review context" finding turns up, give
+   it to every reviewer as decided and known: don't report those points
+   again, only say where a reviewer disagrees with one and why. A PR's first review is codex
    (read-only) and an `adversary` for correctness, each given the diff; Dan's
    own PRs also get an `adversary` for simplicity. A re-review after new
    commits is codex only, on the diff since the last reviewed head. Look at

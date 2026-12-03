@@ -42,9 +42,26 @@ at the same time need separate worktrees.
    correctness, another for simplicity, and codex, in parallel. This is the
    after-push codex review the VM notes ask for. Weigh the findings, send the
    ones worth fixing back to implementers, and review again if the changes
-   were substantial.
+   were substantial. Ask every reviewer, codex included, what an outside
+   reviewer would, not only whether the change meets your plan:
+   - Is it set up the way production is? A test should drive the real code
+     path (the real signer, client, config), not a fake that stands in for
+     the very thing it claims to check.
+   - What important behaviour is still untested, and would a teammate
+     reading the PR cold be convinced?
+   - For a change in behaviour, what would break, and has a run shown it
+     doesn't? "Doesn't break X" needs a test or run of X, not a reading of
+     the code.
 7. Put it up or update it: a work-in-progress Gerrit change in buildbuddy,
    a draft PR elsewhere (the VM notes say how).
+8. If it leaves things out on purpose (cases that fail until a fix lands,
+   a grouping or style Dan chose, scope cut at his request), record that
+   where other VMs' reviewers will find it, since a public description
+   can't say it: a finding with area `review`, the change's link as
+   `--link`, title "Review context: <what the change does>", and a
+   summary with one line per deliberate choice and why (finding IDs
+   welcome). Update its summary when the change does. Another VM reviewing
+   the change looks there first.
 
 Small, obvious changes can skip the plan review. Never skip verification of a
 bug fix, or the review of code you push.
