@@ -134,6 +134,11 @@ describe impact rather than exploit steps.
   which the page renders. Tag it with the prefixes already in use
   (`sub:`, `prop:`, `catch:`); `findings search --tag` slices by them.
 - **Link a finding** as `https://findings.exe.xyz/F0123`, not `/#/F0123`.
+- **Record fixes and repros.** When a fix goes up, add it with `findings
+  edit F0123 --add-fix <Gerrit or PR link>`. When a test is shown failing
+  without the fix, add it with `--add-repro '//pkg:x_test
+  --test_filter=^TestY$ @COMMIT'` (the commit it was checked at). A fixed
+  finding with no repro is a gap: `findings search -s fixed --no-repro`.
 - **Evidence** is add-only, one entry each time something is learned, with
   its kind: `read` (from the code), `ran` (a test or command, with the
   invocation link or the command), `verified` (an independent verifier
