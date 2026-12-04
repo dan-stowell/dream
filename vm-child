@@ -85,6 +85,7 @@ cmd_agent() {
       sleep 5
       continue
     fi
+    update_findings "$(jq -r '.findings // empty' <<<"$resp")"
     id=$(jq -r '.job.id // empty' <<<"$resp")
     [ -z "$id" ] || run_job "$id" "$(jq -c '.job.steps' <<<"$resp")"
     # Update only between jobs: vm-web counts a job as lost once its agent
@@ -122,6 +123,19 @@ update_self() {
   fi
   rm -f "$tmp"
   return 1
+}
+
+# update_findings HASH keeps the findings command the same as vm-web's copy.
+update_findings() {
+  local f=~/.local/bin/findings tmp
+  [ -n "$1" ] && [ -f "$f" ] && [ ! -L "$f" ] || return 0
+  [ "$(sha256sum "$f" | cut -d' ' -f1)" != "$1" ] || return 0
+  tmp=$(mktemp)
+  if ctl_curl -o "$tmp" "$ctl/agent/findings" && [ "$(sha256sum "$tmp" | cut -d' ' -f1)" = "$1" ] &&
+      bash -n "$tmp"; then
+    install -m 0755 "$tmp" "$f" && echo "vm-agent updated findings"
+  fi
+  rm -f "$tmp"
 }
 
 # run_job ID STEPS runs each step (a vm-child command line) in turn, stopping

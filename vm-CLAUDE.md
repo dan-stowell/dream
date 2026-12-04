@@ -129,7 +129,11 @@ describe impact rather than exploit steps.
 - **A finding** gets a one-line title saying what goes wrong, an area, a
   severity, the code (`--ref path:line@commit`), and a summary: what goes
   wrong, who it affects, and why it matters (what's live in prod, from its
-  config).
+  config). Open the summary with a two- or three-sentence TL;DR paragraph,
+  then `## sections`; draw flows and state machines as ```mermaid blocks,
+  which the page renders. Tag it with the prefixes already in use
+  (`sub:`, `prop:`, `catch:`); `findings search --tag` slices by them.
+- **Link a finding** as `https://findings.exe.xyz/F0123`, not `/#/F0123`.
 - **Evidence** is add-only, one entry each time something is learned, with
   its kind: `read` (from the code), `ran` (a test or command, with the
   invocation link or the command), `verified` (an independent verifier

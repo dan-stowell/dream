@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # findings: read and write the findings database (https://findings.exe.xyz) from a VM.
 #
-#   findings search [-a AREA] [-s STATUS] [-S SEVERITY] [-n N] [WORDS or "a phrase"...]
+#   findings search [-a AREA] [-s STATUS] [-S SEVERITY] [--tag TAG]... [-n N] [WORDS or "a phrase"...]
 #   findings show ID [--json]
 #   findings new -t TITLE -a AREA -S SEVERITY [-s STATUS] [-r REPO] [--ref PATH:LINE@COMMIT]...
 #                [--link URL]... [--tag TAG]... [--related ID]... [--source WHERE]
@@ -15,6 +15,13 @@
 #   findings history ID
 #
 # Text bodies (summary, evidence) are Markdown read from stdin, or from -m TEXT / -f FILE.
+# Write a summary for a reader in a hurry: open with a two- or three-sentence TL;DR
+# paragraph (the page highlights it), then `## Sections` (they fold). Draw flows,
+# state machines and request paths as ```mermaid blocks (sequenceDiagram gives a lane
+# per actor); the page renders them. Long evidence is cut off with "Show all".
+# Tags slice the database: use the prefixes in use (sub:SUBSYSTEM, prop:PROPERTY,
+# catch:WHAT-CAUGHT-IT) plus plain words; --tag on search narrows to findings with all.
+# Link a finding as https://findings.exe.xyz/F0123 (not /#/F0123).
 # Areas are short words (security, billing, correctness, performance, reliability, ...).
 # Severity: critical high medium low info. Status: suspected confirmed refuted filed fixed
 # wontfix duplicate. Evidence kind: read ran verified refuted note filed fixed.
@@ -58,6 +65,7 @@ jlist() { if (($#)); then printf '%s\n' "$@" | jq -R . | jq -s .; else echo '[]'
 show_text() {
   jq -r '
     "\(.id)  \(.title)",
+    "  https://findings.exe.xyz/\(.id)",
     "  \(.severity) · \(.area) · \(.status) · rev \(.rev)",
     "  found by \(.created_by) \(.created) · updated by \(.updated_by) \(.updated)",
     (if .repo != "" and .repo != null then "  repo: \(.repo)" else empty end),
@@ -78,6 +86,7 @@ case $cmd in
         -s|--status) p+=(status "$2"); shift 2 ;;
         -S|--severity) p+=(severity "$2"); shift 2 ;;
         -n|--limit) p+=(limit "$2"); shift 2 ;;
+        --tag) p+=(tag "$2"); shift 2 ;;
         -h|--help) usage ;;
         *) q+=("$1"); shift ;;
       esac
@@ -127,7 +136,7 @@ case $cmd in
       --argjson tags "$(jlist "${tags[@]}")" --argjson related "$(jlist "${related[@]}")" --argjson ev "$ev" \
       '{title: $title, area: $area, severity: $sev, status: $status, repo: $repo, source: $source,
         summary: $summary, refs: $refs, links: $links, tags: $tags, related: $related, evidence: $ev, force: $force}')
-    call POST /api/findings "$req" | jq -r '"Created \(.id): \(.title)"'
+    call POST /api/findings "$req" | jq -r '"Created \(.id): \(.title)\n  https://findings.exe.xyz/\(.id)"'
     ;;
   evidence|ev)
     id=${1:?usage: findings evidence ID -k KIND}; shift

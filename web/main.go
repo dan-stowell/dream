@@ -313,6 +313,7 @@ func main() {
 
 	agent := http.NewServeMux()
 	agent.HandleFunc("GET /agent/vm-child", s.agentScript)
+	agent.HandleFunc("GET /agent/findings", s.agentFindings)
 	agent.HandleFunc("POST /agent/poll", s.agentPoll)
 	agent.HandleFunc("POST /agent/jobs/{id}", s.agentReport)
 	agent.HandleFunc("GET /agent/bundle", s.agentBundle)
@@ -1097,8 +1098,16 @@ func (s *server) agentScript(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, filepath.Join(s.repo, "vm-child"))
 }
 
-func (s *server) scriptVersion() string {
-	b, err := os.ReadFile(filepath.Join(s.repo, "vm-child"))
+func (s *server) scriptVersion() string { return s.fileHash("vm-child") }
+
+// agentFindings serves the findings command, which agents keep current.
+func (s *server) agentFindings(w http.ResponseWriter, r *http.Request) {
+	http.ServeFile(w, r, filepath.Join(s.repo, "vm-findings"))
+}
+
+// fileHash is the SHA-256 of a file in the repo, or "" if it can't be read.
+func (s *server) fileHash(name string) string {
+	b, err := os.ReadFile(filepath.Join(s.repo, name))
 	if err != nil {
 		return ""
 	}
@@ -1148,7 +1157,7 @@ func (s *server) agentPoll(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Unlock()
 	for {
-		resp := map[string]any{"version": s.scriptVersion()}
+		resp := map[string]any{"version": s.scriptVersion(), "findings": s.fileHash("vm-findings")}
 		s.mu.Lock()
 		s.lastPoll[vm] = time.Now()
 		var next *job
