@@ -66,7 +66,7 @@ gets hourly backups, and prompts and delete work from the web UI.
   BuildBuddy key, no buildbuddy clones, helper personas or coordinator role;
   its CLAUDE.md is `vm-CLAUDE-github.md`. **Start run** runs the repo's
   `./overnight.sh [LIMIT]` in tmux session `run` (LIMIT is `1h`, `90m` or a
-  clock time, UTC), and **Stop run** touches `STOP`. The interactive claude
+  clock time, US Central), and **Stop run** touches `STOP`. The interactive claude
   starts in `$HOME`, not in the repo, so the repo's Stop hook doesn't hold it.
 
 **Change kind** switches a VM to another kind and sets it up again.

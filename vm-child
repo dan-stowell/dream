@@ -249,6 +249,10 @@ cmd_setup() {
   git config --global user.name "$git_name"
   git config --global user.email "$git_email"
 
+  # Dan reads clock times in US Central, so the VM's clock is set to it.
+  sudo timedatectl set-timezone America/Chicago 2>/dev/null ||
+    sudo ln -sf /usr/share/zoneinfo/America/Chicago /etc/localtime
+
   # Every VM reads and writes the findings database with `findings`.
   mkdir -p ~/.local/bin
   install -m 0755 "$tmp/vm-findings" ~/.local/bin/findings

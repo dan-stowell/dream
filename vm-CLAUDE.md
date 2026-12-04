@@ -50,6 +50,9 @@ branch, rather than piling it onto one branch.
   `package yo` when a test truly can't work without private access, which is
   almost never.
 - Commit and push often.
+- Give Dan clock times in US Central time, marked CT ("results around
+  12:30 CT"), never UTC. The VM's clock is set to Central, so `date` shows
+  it; convert UTC times from logs and APIs before passing them on.
 - Check a claim (a bug, a fix, "CI is green") independently of whoever made
   it, yourself included: give a verifier or codex the claim and where to
   look, not the reasoning behind it, and accept it only with proof, such as

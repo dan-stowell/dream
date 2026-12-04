@@ -178,7 +178,8 @@ function boxSpec(box) {
 let busy = new Set();           // VMs with a running job
 const openLogs = new Set();     // job ids whose log is expanded
 // workBlock shows a VM's ~/status.md: the Status line, then what's running,
-// with any "expect ~HH:MM" (UTC) that has passed marked overdue.
+// with any "expect ~HH:MM" (US Central) that has passed marked overdue.
+const central = new Intl.DateTimeFormat("en-US", {timeZone: "America/Chicago", hour: "numeric", minute: "numeric", hourCycle: "h23"});
 function workBlock(work) {
   const text = (work?.text || "").trim();
   if (!text) return "";
@@ -187,9 +188,10 @@ function workBlock(work) {
     const e = l.match(/expect\s*~?\s*(\d{1,2}):(\d{2})/i);
     let over = false;
     if (e) {
-      const t = new Date(now); t.setUTCHours(+e[1], +e[2], 0, 0);
-      if (t - now > 12 * 3600e3) t.setUTCDate(t.getUTCDate() - 1);
-      over = now - t > 5 * 60e3;
+      // Minutes since the expected time on Central's clock, within ±12h.
+      const [h, m] = central.format(now).split(":").map(Number);
+      const late = ((h * 60 + m - (+e[1] * 60 + +e[2])) % 1440 + 2160) % 1440 - 720;
+      over = late > 5;
     }
     return `<div class="${over ? "overdue" : ""}">${esc(l)}${over ? ` <span class="tag warn">overdue</span>` : ""}</div>`;
   });
@@ -270,7 +272,7 @@ async function loadVMs() {
           ${kindPicker(n, m)}
           <div class="row"><button class="primary" data-act="switch">Set up as this kind</button></div></div>` : ""}
         ${m?.kind === "repo" ? `<div class="run-box muted">Starts ./overnight.sh in tmux session "run" (watch with <code>ssh -t ${esc(v.ssh_dest || n + ".exe.xyz")} tmux attach -t run</code>).
-          <div class="row"><input data-f="limit" placeholder="optional limit: 1h, 90m or Sat 18:00 (UTC)" style="flex:1; min-width:200px"><button class="primary" data-act="run">Start</button></div></div>` : ""}
+          <div class="row"><input data-f="limit" placeholder="optional limit: 1h, 90m or Sat 18:00 (Central)" style="flex:1; min-width:200px"><button class="primary" data-act="run">Start</button></div></div>` : ""}
         <div class="prompt-box ${openPrompts.has(n) ? "open" : ""}">
           <textarea placeholder="Sent to claude on ${esc(n)} (starts claude if it isn't running)">${esc(drafts[n] || "")}</textarea>
           <div class="row"><button class="primary" data-act="send">Send</button></div>

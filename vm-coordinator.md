@@ -73,7 +73,7 @@ session looks idle. Idle and stuck look the same to him, so:
 
 - **Say when to expect it.** Every time you start something in the
   background, say what it is, roughly how long it takes, and when you expect
-  results, as a clock time in UTC: "6 runs in parallel, about 15 minutes,
+  results, as a US Central clock time: "6 runs in parallel, about 15 minutes,
   results around 18:30". Then schedule a check of your own for that time (a
   Monitor or a background `sleep` that wakes you), so you notice overdue
   work before Dan does, and say "overdue" and why when it is.
